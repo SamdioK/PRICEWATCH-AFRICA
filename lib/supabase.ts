@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import {createClient} from '@supabase/supabase-js';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 const secureStorage = {
   getItem: (key: string) => SecureStore.getItemAsync(key),
