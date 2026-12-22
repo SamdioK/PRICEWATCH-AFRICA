@@ -1,0 +1,1 @@
+export const theme={colors:{ink:'#14231B',green:'#16784A',greenDark:'#105B38',greenSoft:'#E8F4ED',purple:'#6416A8',purpleSoft:'#F1E8FA',gold:'#D69B2D',background:'#F6F8F6',surface:'#FFFFFF',border:'#E2E9E3',muted:'#68766D',danger:'#B54747'},radius:18};
