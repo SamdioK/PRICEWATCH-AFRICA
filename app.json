@@ -1,0 +1,9 @@
+{
+  "expo":{
+    "name":"PRICEWATCH AFRICA","slug":"pricewatch-africa","scheme":"pricewatch",
+    "version":"0.1.0","orientation":"portrait","userInterfaceStyle":"light",
+    "newArchEnabled":true,"plugins":["expo-router","expo-image-picker"],
+    "android":{"package":"com.pricewatchafrica.mobile","versionCode":1},
+    "experiments":{"typedRoutes":true}
+  }
+}
