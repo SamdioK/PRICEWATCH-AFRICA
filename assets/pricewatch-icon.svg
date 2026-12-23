@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08783e"/><stop offset=".55" stop-color="#064b2d"/><stop offset="1" stop-color="#032e20"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe36b"/><stop offset=".5" stop-color="#ffc400"/><stop offset="1" stop-color="#d99000"/></linearGradient>
+ <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8c19d4"/><stop offset="1" stop-color="#4a087e"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+</defs>
+<rect x="20" y="20" width="984" height="984" rx="150" fill="url(#green)" stroke="url(#gold)" stroke-width="22"/>
+<path d="M505 110 L466 126 441 153 402 160 384 191 350 215 341 249 309 280 303 320 326 354 354 369 365 404 396 421 400 458 427 480 423 515 444 546 455 586 486 604 518 583 535 548 559 520 552 486 571 451 565 416 590 387 584 352 613 323 602 289 627 255 606 225 570 220 548 188 514 189 493 157 511 135Z" fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round"/>
+<path d="M510 250 C450 190 414 215 420 270 C426 318 472 333 510 350 C503 309 490 280 464 252 C493 269 510 294 520 330 C527 274 562 222 614 222 C610 277 581 315 528 350" fill="#91d92a" stroke="#b7f14c" stroke-width="7" stroke-linejoin="round"/>
+<path d="M335 388 L660 388 L626 548 L373 548 Z" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round"/>
+<path d="M330 386 L300 386 L281 353" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
+<path d="M660 388 L701 285 L748 285" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="405" y="469" width="42" height="58" rx="5" fill="url(#gold)"/>
+<rect x="466" y="440" width="42" height="87" rx="5" fill="url(#gold)"/>
+<rect x="527" y="410" width="42" height="117" rx="5" fill="url(#gold)"/>
+<rect x="588" y="378" width="42" height="149" rx="5" fill="url(#gold)"/>
+<path d="M360 588 C470 576 625 506 716 410 C757 366 748 328 700 315 C774 337 809 388 779 440 C736 515 573 602 393 628Z" fill="url(#gold)"/>
+<circle cx="406" cy="628" r="30" fill="#fff"/><circle cx="607" cy="628" r="30" fill="#fff"/>
+<text x="512" y="754" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="88" font-weight="900" letter-spacing="1" fill="#fff">PRICEWATCH</text>
+<path d="M180 778 Q512 754 844 778 L804 884 Q512 901 220 884Z" fill="url(#purple)" stroke="#a52be2" stroke-width="7"/>
+<text x="512" y="862" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="900" letter-spacing="13" fill="url(#gold)">AFRICA</text>
+<path d="M145 921 H247 M777 921 H879" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+<text x="512" y="936" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" letter-spacing="3" fill="#fff">MARKET PRICE INTELLIGENCE</text>
+<rect x="345" y="955" width="334" height="0" fill="none"/>
+</svg>
