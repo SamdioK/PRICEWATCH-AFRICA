@@ -1,0 +1,9 @@
+name: Create Android APK
+
+jobs:
+  build_android:
+    name: Build PRICEWATCH AFRICA APK
+    type: build
+    params:
+      platform: android
+      profile: preview
