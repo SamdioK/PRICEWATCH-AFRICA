@@ -1,20 +1,23 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
 
 export default function RootLayout() {
   return (
-    <>
-      <StatusBar style="dark" backgroundColor={theme.colors.background} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.colors.background },
-          animation: 'none',
-        }}
-      />
-    </>
+    <SafeAreaProvider>
+      <>
+        <StatusBar style="dark" backgroundColor={theme.colors.background} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.colors.background },
+            animation: 'none',
+          }}
+        />
+      </>
+    </SafeAreaProvider>
   );
 }
 
