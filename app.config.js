@@ -1,29 +1,15 @@
 const path = require('path');
-const sharp = require('sharp');
+const { execFileSync } = require('child_process');
 
-async function generateLauncherAssets() {
-  const root = __dirname;
-  const source = path.join(root, 'assets', 'pricewatch-icon.svg');
-  const adaptiveSource = path.join(root, 'assets', 'pricewatch-adaptive.svg');
-  const iconOutput = path.join(root, 'assets', 'pricewatch-icon.png');
-  const adaptiveOutput = path.join(root, 'assets', 'pricewatch-adaptive-foreground.png');
+module.exports = ({ config }) => {
+  // Expo SDK 53 requires app.config.js to be synchronous.
+  // Generate the PNG launcher assets in a child process before Expo validates paths.
+  execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'scripts', 'generate-icons.js')],
+    { cwd: __dirname, stdio: 'inherit' }
+  );
 
-  await sharp(source).png().toFile(iconOutput);
-  await sharp(adaptiveSource)
-    .resize(720, 720, { fit: 'contain' })
-    .extend({
-      top: 152,
-      bottom: 152,
-      left: 152,
-      right: 152,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    })
-    .png()
-    .toFile(adaptiveOutput);
-}
-
-module.exports = async ({ config }) => {
-  await generateLauncherAssets();
   return {
     ...config,
     icon: './assets/pricewatch-icon.png',
