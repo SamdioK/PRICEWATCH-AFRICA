@@ -8,44 +8,55 @@ An Android-first market-price intelligence platform for comparing market prices,
 - `app/` — Expo Router screens
 - `components/` — reusable UI components
 - `constants/` — design tokens
-- `lib/` — service clients
-- `docs/` — product and implementation notes
+- `lib/` — Supabase client and service helpers
+- `supabase/migrations/` — database and storage migrations
 
 ## Run locally
-1. Install Node.js 20+ and npm.
-2. Run `npm install`.
+1. Use Node.js 22 or later.
+2. Install dependencies with the package manager configured for this repository.
 3. Copy `.env.example` to `.env` and add the dedicated PRICEWATCH Supabase URL and publishable key.
 4. Run `npx expo start` and open the project in Expo Go or an Android development build.
 
-## Authentication foundation
-- Email/password registration and sign-in screens are available at `/auth`.
+## Connected app workflows
+- Email/password registration and sign-in are available at `/auth`.
 - Auth sessions are persisted using Expo SecureStore, not a local database.
 - Supabase creates a profile and assigns the default `consumer` role when a new account is registered.
+- Market search reads current published observations from `price_observations`, including product variant, market, location, source type, observation date and verification status.
+- Price reporting requires a signed-in user, an existing product variant and an active market. Reports are written to `price_reports` with `pending` status and are not displayed as published prices until approved.
+- Optional report photographs are uploaded to the private `price-report-evidence` Supabase Storage bucket. Storage access is scoped to the authenticated user's own folder.
+- The report form does not create sample products, markets or prices. If catalogue or market setup is incomplete, submission remains unavailable.
+
+## Supabase configuration
+Configure these variables in the local `.env` file and in the Expo EAS `preview` environment before creating a new preview APK:
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+Use only the publishable key in the mobile app. Never put a Supabase secret/service-role key in the client or in GitHub.
+
+The PRICEWATCH Supabase project is dedicated to this application. Keep all persistent application records and evidence in Supabase. Do not add IndexedDB, a local database or a silent local-storage fallback.
+
+## Data integrity
+- Never invent or seed sample market prices.
+- Display only published current observations in market search.
+- Preserve source, observation timestamp, market/location, product variant, quantity/unit and verification status.
+- Asking prices and confirmed transaction prices are distinct.
+- Expired or disputed observations must not be presented as current prices.
+- Every successful report submission is confirmed only after Supabase confirms the database insert.
+
+## Authentication and authorisation
+- Auth sessions use SecureStore.
 - Role assignments are protected by Row Level Security. Privileged roles must be assigned by an authorised platform administrator.
-- Email confirmation behaviour is controlled by the Supabase Auth project settings.
+- Email confirmation behaviour is controlled by Supabase Auth project settings.
+- Never trust client-supplied role or verification claims.
 
-## Important
-This is an early development build, not a production release. Do not enter real market reports yet. Price reporting and verification workflows are not fully wired to the mobile app. No sample prices are presented as live market data.
+## Android builds
+The EAS `preview` profile creates an installable internal-distribution APK. The `production` profile creates an Android App Bundle for Play Store distribution.
 
-## Security and data integrity
-- Never put a Supabase secret/service-role key in the mobile app.
-- Persistent records and evidence must be stored in Supabase and confirmed by the server.
-- No IndexedDB/local database persistence or silent local fallback.
-- Show provenance, timestamp, location, unit and verification status for observations.
+1. Sign in to Expo and confirm the project is linked.
+2. Configure the two Supabase publishable environment variables in the EAS `preview` environment.
+3. Run `eas build --platform android --profile preview`.
+4. Install using the APK link from the completed EAS build page.
+
+A successful cloud build is not release certification. Test safe-area layout, authentication, market search, photo permissions, report submission, and Supabase RLS on a physical Android device before distributing the app.
 
 The first operational pilot is Benue State, Nigeria. The database geography model supports expansion across Nigeria and other African countries.
-
-## Build an Android APK with Expo EAS
-
-The repository includes an EAS preview profile that produces an installable Android APK.
-
-1. Create or sign in to an Expo account at https://expo.dev/.
-2. On a computer with Node.js 20+, install dependencies with `npm install`.
-3. Install EAS CLI with `npm install --global eas-cli`, then sign in using `eas login`.
-4. Run `eas build:configure` and follow the prompts to link this app to your Expo project. Commit the generated Expo project ID in `app.json`.
-5. In the Expo project environment settings, create the preview variables `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` using the dedicated PRICEWATCH Supabase project values. Use only the publishable key; never use a secret or service-role key.
-6. Run `eas build --platform android --profile preview`.
-7. When the cloud build completes, open the build page or its APK link on your Android phone to install it.
-
-The `preview` profile creates an APK for direct device installation. The `production` profile creates an Android App Bundle for Play Store distribution. A build is not a release certification: test sign-in, navigation, permissions and Supabase connectivity before sharing the app.
-
