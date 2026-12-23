@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@/constants/theme';
 
@@ -13,15 +14,16 @@ const features = [
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.brandLockup}>
             <View style={styles.brandMark}><Text style={styles.brandMarkText}>₦</Text></View>
-            <View>
-              <Text style={styles.brand}>PRICEWATCH <Text style={styles.brandAccent}>AFRICA</Text></Text>
+            <View style={styles.brandCopy}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={styles.brand}>PRICEWATCH <Text style={styles.brandAccent}>AFRICA</Text></Text>
               <Text style={styles.tagline}>MARKET PRICE INTELLIGENCE</Text>
             </View>
           </View>
@@ -86,7 +88,7 @@ export default function HomeScreen() {
         <Text style={styles.footer}>PRICEWATCH AFRICA  ·  KNOW THE PRICE BEFORE YOU BUY</Text>
       </ScrollView>
 
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
         <View style={styles.navItem}><Text style={styles.navActiveIcon}>⌂</Text><Text style={styles.navActiveLabel}>Home</Text></View>
         <Pressable style={styles.navItem} onPress={() => router.push('/search')}><Text style={styles.navIcon}>⌕</Text><Text style={styles.navLabel}>Markets</Text></Pressable>
         <Pressable style={styles.navItem} onPress={() => router.push('/report')}><Text style={styles.navIcon}>＋</Text><Text style={styles.navLabel}>Report</Text></Pressable>
@@ -99,9 +101,10 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.colors.background },
-  content: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 24, gap: 20 },
-  header: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  content: { paddingHorizontal: 18, paddingBottom: 24, gap: 20 },
+  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  brandLockup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandCopy: { flex: 1, minWidth: 0 },
   brandMark: { width: 39, height: 39, borderRadius: 13, backgroundColor: theme.colors.greenDark, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: theme.colors.gold },
   brandMarkText: { color: '#FFFFFF', fontSize: 23, fontWeight: '900' },
   brand: { color: theme.colors.ink, fontSize: 16, fontWeight: '900', letterSpacing: 0.2 },
@@ -157,7 +160,7 @@ const styles = StyleSheet.create({
   trustTitle: { color: theme.colors.ink, fontSize: 11, fontWeight: '900' },
   trustBody: { color: theme.colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
   footer: { color: theme.colors.muted, textAlign: 'center', fontSize: 8, fontWeight: '800', letterSpacing: 0.8, marginTop: 1 },
-  bottomNav: { minHeight: 64, paddingBottom: 5, paddingTop: 7, paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: theme.colors.border },
+  bottomNav: { minHeight: 64, paddingTop: 7, paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: theme.colors.border },
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   navIcon: { color: theme.colors.muted, fontSize: 23, lineHeight: 25 },
   navActiveIcon: { color: theme.colors.green, fontSize: 24, lineHeight: 25, fontWeight: '900' },
