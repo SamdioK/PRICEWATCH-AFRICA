@@ -10,7 +10,8 @@
       "android": {
         "buildType": "apk"
       },
-      "channel": "preview"
+      "channel": "preview",
+      "node": "22.23.3"
     },
     "production": {
       "autoIncrement": true,
@@ -18,7 +19,8 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "channel": "production"
+      "channel": "production",
+      "node": "22.23.3"
     }
   },
   "submit": {
