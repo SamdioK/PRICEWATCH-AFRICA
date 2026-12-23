@@ -4,14 +4,21 @@
     "slug": "pricewatch-africa",
     "owner": "samdios-goshenland",
     "scheme": "pricewatch",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "plugins": ["expo-router", "expo-image-picker"],
+    "plugins": [
+      "expo-router",
+      "expo-image-picker"
+    ],
     "android": {
       "package": "com.pricewatchafrica.mobile",
-      "versionCode": 1
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/pricewatch-adaptive-foreground.png",
+        "backgroundColor": "#07532F"
+      }
     },
     "experiments": {
       "typedRoutes": true
@@ -20,6 +27,7 @@
       "eas": {
         "projectId": "85524326-8b82-4818-9276-93e3bf71c1bb"
       }
-    }
+    },
+    "icon": "./assets/pricewatch-icon.png"
   }
 }
