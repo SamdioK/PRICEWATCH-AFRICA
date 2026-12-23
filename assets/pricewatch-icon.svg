@@ -17,10 +17,12 @@
 <rect x="588" y="378" width="42" height="149" rx="5" fill="url(#gold)"/>
 <path d="M360 588 C470 576 625 506 716 410 C757 366 748 328 700 315 C774 337 809 388 779 440 C736 515 573 602 393 628Z" fill="url(#gold)"/>
 <circle cx="406" cy="628" r="30" fill="#fff"/><circle cx="607" cy="628" r="30" fill="#fff"/>
-<text x="512" y="754" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="88" font-weight="900" letter-spacing="1" fill="#fff">PRICEWATCH</text>
-<path d="M180 778 Q512 754 844 778 L804 884 Q512 901 220 884Z" fill="url(#purple)" stroke="#a52be2" stroke-width="7"/>
-<text x="512" y="862" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="900" letter-spacing="13" fill="url(#gold)">AFRICA</text>
-<path d="M145 921 H247 M777 921 H879" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
-<text x="512" y="936" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="700" letter-spacing="3" fill="#fff">MARKET PRICE INTELLIGENCE</text>
+<text x="512" y="694" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="88" font-weight="900" letter-spacing="1" fill="#fff">PRICEWATCH</text>
+<path d="M180 718 Q512 694 844 718 L804 824 Q512 841 220 824Z" fill="url(#purple)" stroke="#a52be2" stroke-width="7"/>
+<text x="512" y="802" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="900" letter-spacing="13" fill="url(#gold)">AFRICA</text>
+<path d="M145 866 H247 M777 866 H879" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+<text x="512" y="881" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="30" font-weight="700" letter-spacing="2" fill="#fff">MARKET PRICE INTELLIGENCE</text>
+<rect x="354" y="906" width="316" height="72" rx="36" fill="url(#gold)" stroke="#ffdf56" stroke-width="5"/>
+<text x="512" y="958" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="46" font-weight="900" fill="#064b2d">Samdio</text>
 <rect x="345" y="955" width="334" height="0" fill="none"/>
 </svg>
