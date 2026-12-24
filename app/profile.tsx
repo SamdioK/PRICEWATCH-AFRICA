@@ -228,6 +228,7 @@ export default function ProfileScreen(){
   <View style={[s.bottomNav,{paddingBottom:Math.max(insets.bottom,8)+9}]}>
    <NavItem icon="home-outline" label="Home" onPress={()=>router.push('/')}/>
    <NavItem icon="storefront-outline" label="Markets" onPress={()=>router.push('/search')}/>
+   <NavItem icon="cart-outline" label="Order" onPress={()=>router.push('/order-services')}/>
    <NavItem icon="search" label="Search" onPress={()=>router.push('/search')}/>
    <NavItem icon="notifications-outline" label="Alerts" onPress={()=>router.push('/trends')}/>
    <NavItem icon="person" label="Account" active/>
