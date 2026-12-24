@@ -103,22 +103,35 @@ export default function OrderServicesScreen() {
       Alert.alert('Complete the delivery details', 'Enter the recipient, phone number, delivery address and a valid quantity.'); return;
     }
     setSubmitting(true);
-    const { data, error: orderError } = await supabase.rpc('place_service_order', {
-      p_listing_id: orderListing.id,
-      p_quantity: amount,
-      p_delivery_state_id: selectedState,
-      p_delivery_local_government_id: selectedLga,
-      p_delivery_settlement_id: null,
-      p_delivery_address: deliveryAddress.trim(),
-      p_recipient_name: recipientName.trim(),
-      p_recipient_phone: recipientPhone.trim(),
-      p_customer_notes: notes.trim() || null,
-    });
+    const isQuote = orderListing.price_type === 'quote' || orderListing.price_amount == null;
+    const { data, error: orderError } = isQuote
+      ? await supabase.rpc('request_service_quote', {
+          p_listing_id: orderListing.id,
+          p_delivery_state_id: selectedState,
+          p_delivery_local_government_id: selectedLga,
+          p_delivery_address: deliveryAddress.trim(),
+          p_recipient_name: recipientName.trim(),
+          p_recipient_phone: recipientPhone.trim(),
+          p_customer_notes: notes.trim() || null,
+        })
+      : await supabase.rpc('place_service_order', {
+          p_listing_id: orderListing.id,
+          p_quantity: amount,
+          p_delivery_state_id: selectedState,
+          p_delivery_local_government_id: selectedLga,
+          p_delivery_settlement_id: null,
+          p_delivery_address: deliveryAddress.trim(),
+          p_recipient_name: recipientName.trim(),
+          p_recipient_phone: recipientPhone.trim(),
+          p_customer_notes: notes.trim() || null,
+        });
     setSubmitting(false);
-    if (orderError) { Alert.alert('Order not placed', orderError.message); return; }
+    if (orderError) { Alert.alert(isQuote ? 'Enquiry not submitted' : 'Order not placed', orderError.message); return; }
     const result = Array.isArray(data) ? data[0] : data;
     setOrderListing(null); setRecipientName(''); setRecipientPhone(''); setDeliveryAddress(''); setQuantity('1'); setNotes('');
-    Alert.alert('Order request received', 'Your reference is ' + (result?.order_number || 'created') + '. The shop and PRICEWATCH delivery team can now coordinate fulfilment. Delivery fee and payment instructions will be confirmed before dispatch.');
+    Alert.alert(isQuote ? 'Quote request submitted' : 'Order request received', isQuote
+      ? 'Your enquiry reference is ' + (result?.enquiry_number || 'created') + '. The provider can review your requirements and respond with a quote.'
+      : 'Your order reference is ' + (result?.order_number || 'created') + '. The shop and PRICEWATCH delivery team can now coordinate fulfilment. Delivery fee and payment instructions will be confirmed before dispatch.');
   };
 
   const selectedStateName = states.find(s => s.id === selectedState)?.name || 'All states';
