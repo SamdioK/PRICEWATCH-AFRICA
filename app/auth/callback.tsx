@@ -17,8 +17,8 @@ export default function AuthCallbackScreen(){
       const {error}=await supabase.auth.exchangeCodeForSession(params.code);
       if(!active)return;
       if(error){setMessage('We could not verify this link. It may have expired or already been used. Please request a new email.');return;}
-      if(params.flow==='reset'){
-        setMessage('Your identity has been verified. Choose a new password.');
+      if(params.flow==='reset'||params.flow==='invite'){
+        setMessage(params.flow==='invite'?'Your invitation is verified. Set a password to finish creating your account.':'Your identity has been verified. Choose a new password.');
         router.replace('/auth/update-password');
       }else if(params.flow==='magiclink'){
         setMessage('You are signed in. Opening your account…');
