@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {useRouter} from 'expo-router';
+import * as Linking from 'expo-linking';
 import {theme} from '@/constants/theme';
 import {isSupabaseConfigured,supabase} from '@/lib/supabase';
 
@@ -24,7 +25,7 @@ export default function AuthScreen(){
     setBusy(true);
     try{
       if(mode==='signup'){
-        const {data,error}=await supabase.auth.signUp({email:cleanEmail,password,options:{data:{display_name:name.trim()}}});
+        const {data,error}=await supabase.auth.signUp({email:cleanEmail,password,options:{data:{display_name:name.trim()},emailRedirectTo:Linking.createURL('/auth/callback')}});
         if(error)throw error;
         setPassword('');
         setName('');
