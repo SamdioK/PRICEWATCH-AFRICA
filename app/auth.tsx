@@ -14,6 +14,7 @@ export default function AuthScreen(){
   const [message,setMessage]=useState('');
   const [error,setError]=useState('');
   async function submit(){
+    if(busy)return;
     setMessage('');setError('');
     const cleanEmail=email.trim().toLowerCase();
     if(!isSupabaseConfigured||!supabase){setError('Authentication is not configured. Please try again later.');return;}
@@ -25,11 +26,14 @@ export default function AuthScreen(){
       if(mode==='signup'){
         const {data,error}=await supabase.auth.signUp({email:cleanEmail,password,options:{data:{display_name:name.trim()}}});
         if(error)throw error;
+        setPassword('');
+        setName('');
         if(data.session){setMessage('Your account has been created.');router.replace('/profile');}
         else{setMessage('Registration received. Check your email to confirm your account, then sign in.');}
       }else{
         const {error}=await supabase.auth.signInWithPassword({email:cleanEmail,password});
         if(error)throw error;
+        setPassword('');
         router.replace('/profile');
       }
     }catch(e){setError(e instanceof Error?e.message:'Authentication failed. Please try again.');}
