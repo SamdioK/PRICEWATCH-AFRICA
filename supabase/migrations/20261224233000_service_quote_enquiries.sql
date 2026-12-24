@@ -47,7 +47,7 @@ begin
    raise exception 'Choose a valid delivery location';
  end if;
  select l.* into v_listing from public.service_listings l
- where l.id=p_listing_id and l.is_active and l.price_type='quote'
+ where l.id=p_listing_id and l.is_active and l.price_type in ('quote','starting_from')
  and l.availability_status in ('available','limited') for share;
  if not found then raise exception 'This listing is not currently accepting quote requests'; end if;
  select * into v_provider from public.service_provider_profiles
