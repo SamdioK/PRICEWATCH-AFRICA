@@ -60,3 +60,12 @@ The EAS `preview` profile creates an installable internal-distribution APK. The 
 A successful cloud build is not release certification. Test safe-area layout, authentication, market search, photo permissions, report submission, and Supabase RLS on a physical Android device before distributing the app.
 
 The first operational pilot is Benue State, Nigeria. The database geography model supports expansion across Nigeria and other African countries.
+
+
+## Over-the-air updates
+- The Android preview build is configured for the EAS Update `preview` channel.
+- JavaScript, screen, styling and bundled asset changes can be delivered without downloading another APK.
+- The installed app checks for updates on launch and downloads them in the background. A downloaded update is applied on the next app launch.
+- Native Android changes, native dependency changes, permission changes and runtime-version changes still require a new APK.
+- GitHub Actions publishes updates from pushes to `main`. Add an Expo access token as the GitHub Actions repository secret named `EXPO_TOKEN` before relying on automatic publishing.
+- After enabling this setup, create and install one fresh preview APK so the installed app contains the Expo Updates native runtime and is subscribed to the preview channel.
