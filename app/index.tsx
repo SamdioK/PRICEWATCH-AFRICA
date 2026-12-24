@@ -271,6 +271,7 @@ export default function HomeScreen() {
       <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
         <View style={styles.navItem}><Text style={styles.navActiveIcon}>⌂</Text><Text style={styles.navActiveLabel}>Home</Text></View>
         <Pressable style={styles.navItem} onPress={() => open('/search')}><Text style={styles.navIcon}>⌕</Text><Text style={styles.navLabel}>Markets</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/order-services')}><Text style={styles.navIcon}>▣</Text><Text style={styles.navLabel}>Order</Text></Pressable>
         <Pressable style={styles.navItem} onPress={() => open('/report')}><Text style={styles.navPlus}>＋</Text><Text style={styles.navLabel}>Report</Text></Pressable>
         <Pressable style={styles.navItem} onPress={() => open('/trends')}><Text style={styles.navIcon}>⌁</Text><Text style={styles.navLabel}>Trends</Text></Pressable>
         <Pressable style={styles.navItem} onPress={() => open('/profile')}><Text style={styles.navIcon}>○</Text><Text style={styles.navLabel}>Account</Text></Pressable>
