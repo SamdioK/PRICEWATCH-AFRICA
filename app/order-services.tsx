@@ -98,6 +98,7 @@ export default function OrderServicesScreen() {
   const placeOrder = async () => {
     if (!supabase || !orderListing) return;
     const amount = Number(quantity);
+    if (!selectedState || !selectedLga) { Alert.alert('Choose your delivery location', 'Select your state and local government before placing an order.'); return; }
     if (!recipientName.trim() || !recipientPhone.trim() || !deliveryAddress.trim() || !Number.isFinite(amount) || amount <= 0) {
       Alert.alert('Complete the delivery details', 'Enter the recipient, phone number, delivery address and a valid quantity.'); return;
     }
@@ -105,8 +106,8 @@ export default function OrderServicesScreen() {
     const { data, error: orderError } = await supabase.rpc('place_service_order', {
       p_listing_id: orderListing.id,
       p_quantity: amount,
-      p_delivery_state_id: selectedState || orderListing.service_provider_profiles.state_id,
-      p_delivery_local_government_id: selectedLga || orderListing.service_provider_profiles.local_government_id,
+      p_delivery_state_id: selectedState,
+      p_delivery_local_government_id: selectedLga,
       p_delivery_settlement_id: null,
       p_delivery_address: deliveryAddress.trim(),
       p_recipient_name: recipientName.trim(),
