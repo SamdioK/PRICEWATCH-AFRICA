@@ -56,7 +56,7 @@ export default function OrderServicesScreen() {
     setLoading(true); setError('');
     const [categoryResult, listingResult, stateResult] = await Promise.all([
       supabase.from('service_categories').select('id,name,slug,description,icon_key').eq('is_active', true).order('sort_order'),
-      supabase.from('service_listings').select('id,title,description,listing_type,price_amount,currency_code,price_type,unit_label,availability_status,service_categories(name,slug),service_provider_profiles!inner(id,business_name,description,phone_e164,street_address,state_id,local_government_id,states:states(name),local_governments:local_governments(name))').eq('is_active', true).order('created_at', { ascending: false }).limit(150),
+      supabase.from('service_listings').select('id,title,description,listing_type,price_amount,currency_code,price_type,unit_label,availability_status,service_categories(name,slug),service_provider_profiles!inner(id,business_name,description,phone_e164,street_address,state_id,local_government_id,states:states(name),local_governments:local_governments(name))').eq('is_active', true).in('availability_status', ['available','limited']).order('created_at', { ascending: false }).limit(150),
       supabase.from('states').select('id,name').eq('is_active', true).order('name'),
     ]);
     const issue = categoryResult.error || listingResult.error || stateResult.error;
