@@ -38,6 +38,9 @@ export default function SearchScreen() {
   const [observations, setObservations] = useState<Observation[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [productOffset, setProductOffset] = useState(0);
+  const [hasMoreProducts, setHasMoreProducts] = useState(false);
+  const [loadingMoreProducts, setLoadingMoreProducts] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -54,8 +57,8 @@ export default function SearchScreen() {
         .select('id,price_amount,currency_code,price_type,observed_at,verification_status,product_variants!inner(variant_name,pack_quantity,pack_unit,products!inner(name)),markets!inner(name,settlements!inner(name,local_governments!inner(name,states!inner(name)))),price_reports(seller_label)')
         .eq('is_current', true).order('observed_at', { ascending: false }).limit(100),
       supabase.from('products')
-        .select('id,name,description,product_categories!inner(name),product_variants(id,variant_name,pack_quantity,pack_unit)')
-        .eq('is_active', true).order('name').limit(200),
+        .select('id,name,description,product_categories!inner(name),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
+        .eq('is_active', true).order('name').range(0, 199),
       supabase.from('markets')
         .select('id,name,address,settlements!inner(name,local_governments!inner(name,states!inner(name)))')
         .eq('is_active', true).order('name').limit(200),
@@ -67,12 +70,29 @@ export default function SearchScreen() {
     } else {
       setObservations((priceResult.data ?? []) as unknown as Observation[]);
       setProducts((productResult.data ?? []) as unknown as Product[]);
+      setProductOffset(200);
+      setHasMoreProducts((productResult.count ?? 0) > 200);
       setMarkets((marketResult.data ?? []) as unknown as Market[]);
     }
     setLoading(false); setRefreshing(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const loadMoreProducts = async () => {
+    if (!supabase || loadingMoreProducts || !hasMoreProducts) return;
+    setLoadingMoreProducts(true);
+    const { data, count, error: pageError } = await supabase.from('products')
+      .select('id,name,description,product_categories!inner(name),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
+      .eq('is_active', true).order('name').range(productOffset, productOffset + 199);
+    if (pageError) setError(pageError.message);
+    else {
+      setProducts(previous => [...previous, ...((data ?? []) as unknown as Product[])]);
+      setProductOffset(previous => previous + 200);
+      setHasMoreProducts((count ?? 0) > productOffset + 200);
+    }
+    setLoadingMoreProducts(false);
+  };
 
   const needle = query.trim().toLocaleLowerCase();
   const filteredPrices = useMemo(() => observations.filter((row) => {
@@ -127,6 +147,7 @@ export default function SearchScreen() {
             <Text style={s.noPrice}>No published price yet</Text>
           </View>
         ))}
+        {tab === 'products' && hasMoreProducts && <Pressable onPress={() => void loadMoreProducts()} style={s.loadMore}><Text style={s.loadMoreText}>{loadingMoreProducts ? 'Loading more products…' : 'Load more products'}</Text></Pressable>}
         {tab === 'markets' && (filteredMarkets.length === 0 ? <View style={s.empty}><Text style={s.stateTitle}>No matching markets</Text><Text style={s.copy}>Try a market name, town or local government.</Text></View> : filteredMarkets.map((m) =>
           <View key={m.id} style={s.marketCard}>
             <View style={s.marketMark}><Text style={s.marketMarkText}>⌖</Text></View>
@@ -141,6 +162,8 @@ export default function SearchScreen() {
 
 const s = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 18, paddingTop: 22, paddingBottom: 12, gap: 12, backgroundColor: '#F4F6F3' },
+  loadMore: { backgroundColor: '#E8F3EC', borderRadius: 12, padding: 13, alignItems: 'center', marginVertical: 8 },
+  loadMoreText: { color: '#105B38', fontSize: 11, fontWeight: '900' },
   kicker: { color: '#8B6B31', fontSize: 9, fontWeight: '900', letterSpacing: 1.3 },
   title: { fontSize: 26, fontWeight: '900', color: '#17251D', letterSpacing: -0.7 },
   copy: { fontSize: 12, lineHeight: 18, color: '#78847B', textAlign: 'center' },
