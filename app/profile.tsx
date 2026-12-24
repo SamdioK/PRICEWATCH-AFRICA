@@ -1,6 +1,8 @@
 import {useCallback,useEffect,useState} from 'react';
 import {ActivityIndicator,Alert,Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useRouter} from 'expo-router';
+import {StatusBar} from 'expo-status-bar';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -12,6 +14,7 @@ const BUCKET='profile-photos';
 
 export default function ProfileScreen(){
  const router=useRouter();
+ const insets=useSafeAreaInsets();
  const [user,setUser]=useState<any>(null);
  const [profile,setProfile]=useState<ProfileData|null>(null);
  const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
@@ -120,7 +123,8 @@ export default function ProfileScreen(){
  </View>;
  if(!isSupabaseConfigured)return <View style={s.screen}><Text style={s.pageTitle}>My Account</Text><View style={s.emptyCard}><Text style={s.cardTitle}>Connection not configured</Text><Text style={s.muted}>Account services are temporarily unavailable.</Text></View></View>;
 
- return <View style={s.screen}>
+ return <View style={[s.screen,{paddingTop:insets.top}]}>
+  <StatusBar style="light" backgroundColor="#07532F"/>
   <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
    <View style={s.header}>
     <Pressable accessibilityLabel="Open home" onPress={()=>router.push('/')} style={s.headerIcon}><Ionicons name="menu" size={25} color="#fff"/></Pressable>
@@ -193,7 +197,7 @@ export default function ProfileScreen(){
    {busy&&<View style={s.busy}><ActivityIndicator color={theme.colors.green}/><Text style={s.muted}>Saving securely…</Text></View>}
    <Pressable onPress={()=>router.push('/developers')} style={s.teamLink}><Text style={s.teamText}>Meet the development team  ↗</Text></Pressable>
   </ScrollView>
-  <View style={s.bottomNav}>
+  <View style={[s.bottomNav,{paddingBottom:Math.max(insets.bottom,8)+9}]}>
    <NavItem icon="home-outline" label="Home" onPress={()=>router.push('/')}/>
    <NavItem icon="storefront-outline" label="Markets" onPress={()=>router.push('/search')}/>
    <NavItem icon="search" label="Search" onPress={()=>router.push('/search')}/>
