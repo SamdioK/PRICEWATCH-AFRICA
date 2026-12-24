@@ -20,8 +20,11 @@ jobs:
           cache: npm
           cache-dependency-path: package.json
 
-      - name: Install dependencies
-        run: npm install --no-package-lock
+      - name: Generate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Install locked dependencies
+        run: npm ci
 
       - name: Build Android preview APK with Expo Updates
         run: npx --yes eas-cli@latest build --profile preview --platform android --non-interactive --wait
