@@ -1,20 +1,267 @@
-import {useEffect,useState} from 'react';
-import {ActivityIndicator,Pressable,StyleSheet,Text,View} from 'react-native';
+import {useCallback,useEffect,useState} from 'react';
+import {ActivityIndicator,Alert,Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useRouter} from 'expo-router';
+import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as LocalAuthentication from 'expo-local-authentication';
 import {theme} from '@/constants/theme';
 import {isSupabaseConfigured,supabase} from '@/lib/supabase';
+
+type ProfileData={display_name:string|null;phone_e164:string|null;avatar_path:string|null;biometric_fingerprint_enabled:boolean;biometric_face_enabled:boolean;created_at:string};
+const BUCKET='profile-photos';
+
 export default function ProfileScreen(){
- const router=useRouter();const [user,setUser]=useState<any>(null);const [displayName,setDisplayName]=useState('');const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [canInvite,setCanInvite]=useState(false);
- useEffect(()=>{if(!supabase){setLoading(false);return;}let active=true;
- const load=async()=>{const {data,error}=await supabase!.auth.getUser();if(!active)return;if(error&&error.name!=='AuthSessionMissingError')setError(error.message);const current=data.user??null;setUser(current);if(current){const {data:roles}=await supabase!.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin']);if(active)setCanInvite(Boolean(roles?.length));const {data:profile,error:profileError}=await supabase!.from('user_profiles').select('display_name').eq('user_id',current.id).maybeSingle();if(!active)return;if(profileError)setError(profileError.message);setDisplayName(profile?.display_name??current.user_metadata?.display_name??'');}setLoading(false);};
- load();const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{if(!active)return;setUser(session?.user??null);if(!session?.user){setDisplayName('');setLoading(false);}});return()=>{active=false;subscription.unsubscribe();};},[]);
- async function signOut(){if(!supabase)return;setLoading(true);const {error}=await supabase.auth.signOut();if(error)setError(error.message);else{setUser(null);setDisplayName('');setCanInvite(false);}setLoading(false);}
- if(loading)return <View style={s.page}><ActivityIndicator color={theme.colors.green}/><Text style={s.muted}>Loading your account…</Text></View>;
- return <View style={s.page}><Text style={s.title}>Your account</Text>
- {!isSupabaseConfigured?<View style={s.card}><Text style={s.name}>Connection not configured</Text><Text style={s.copy}>The app cannot connect until the Supabase environment variables are set.</Text></View>
- :user?<View style={s.card}><Text style={{fontSize:40}}>👤</Text><Text style={s.name}>{displayName||'PRICEWATCH member'}</Text><Text style={s.copy}>{user.email}</Text><View style={s.status}><Text style={s.statusText}>Authenticated account</Text></View><Pressable style={s.secondary} onPress={()=>router.push('/account-security')}><Text style={s.secondaryText}>Account security</Text></Pressable>{canInvite&&<Pressable style={s.secondary} onPress={()=>router.push('/invite-user')}><Text style={s.secondaryText}>Invite a user</Text></Pressable>}<Pressable style={s.primary} onPress={signOut}><Text style={s.primaryText}>Sign out</Text></Pressable></View>
- :<View style={s.card}><Text style={{fontSize:40}}>👤</Text><Text style={s.name}>Welcome to PRICEWATCH</Text><Text style={s.copy}>Sign in or create an account to manage your profile, contribute market observations and set price alerts.</Text><Pressable style={s.primary} onPress={()=>router.push('/auth')}><Text style={s.primaryText}>Sign in or create account</Text></Pressable></View>}
- <Pressable accessibilityRole="button" onPress={()=>router.push('/developers')} style={s.teamLink}><Text style={s.teamLinkText}>Meet the development team  ↗</Text></Pressable>
- {!!error&&<Text style={s.error}>{error}</Text>}</View>;
+ const router=useRouter();
+ const [user,setUser]=useState<any>(null);
+ const [profile,setProfile]=useState<ProfileData|null>(null);
+ const [avatarUrl,setAvatarUrl]=useState<string|null>(null);
+ const [loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const [canInvite,setCanInvite]=useState(false);
+ const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);
+
+ const load=useCallback(async()=>{
+  if(!supabase){setLoading(false);return;}
+  setLoading(true);setError('');
+  const {data:{user:current},error:authError}=await supabase.auth.getUser();
+  if(authError){setError(authError.message);setUser(null);setLoading(false);return;}
+  setUser(current);
+  if(!current){setProfile(null);setLoading(false);return;}
+  const [{data:row,error:profileError},{data:roles}] = await Promise.all([
+   supabase.from('user_profiles').select('display_name,phone_e164,avatar_path,biometric_fingerprint_enabled,biometric_face_enabled,created_at').eq('user_id',current.id).maybeSingle(),
+   supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin'])
+  ]);
+  if(profileError)setError(profileError.message);
+  setProfile(row as ProfileData|null);
+  setCanInvite(Boolean(roles?.length));
+  if(row?.avatar_path){const {data}=supabase.storage.from(BUCKET).getPublicUrl(row.avatar_path);setAvatarUrl(data.publicUrl);}
+  else setAvatarUrl(null);
+  setLoading(false);
+ },[]);
+
+ useEffect(()=>{void load();void LocalAuthentication.supportedAuthenticationTypesAsync().then(setBiometricTypes).catch(()=>setBiometricTypes([]));},[load]);
+
+ async function signOut(){
+  if(!supabase)return;
+  Alert.alert('Sign out','Are you sure you want to sign out of PRICEWATCH AFRICA?',[{text:'Cancel',style:'cancel'},{text:'Sign out',style:'destructive',onPress:async()=>{setBusy(true);const {error}=await supabase!.auth.signOut();setBusy(false);if(error)setError(error.message);else{setUser(null);setProfile(null);setAvatarUrl(null);}}}]);
+ }
+
+ async function choosePhoto(source:'camera'|'library'){
+  if(!supabase||!user)return;
+  const permission=source==='camera'?await ImagePicker.requestCameraPermissionsAsync():await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if(!permission.granted){Alert.alert('Permission needed',source==='camera'?'Allow camera access to take your profile photo.':'Allow photo access to choose a profile photo.');return;}
+  const result=source==='camera'
+   ?await ImagePicker.launchCameraAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:.82})
+   :await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:.82});
+  if(result.canceled||!result.assets?.[0])return;
+  const asset=result.assets[0];
+  const extension=(asset.mimeType?.split('/')[1]||'jpeg').replace('jpeg','jpg');
+  const path=user.id+'/avatar-'+Date.now()+'.'+extension;
+  setBusy(true);setError('');
+  try{
+   const response=await fetch(asset.uri);const blob=await response.blob();
+   const {error:uploadError}=await supabase.storage.from(BUCKET).upload(path,blob,{contentType:asset.mimeType||'image/jpeg',upsert:true,cacheControl:'3600'});
+   if(uploadError)throw uploadError;
+   const {error:updateError}=await supabase.from('user_profiles').update({avatar_path:path}).eq('user_id',user.id);
+   if(updateError){await supabase.storage.from(BUCKET).remove([path]);throw updateError;}
+   const {data}=supabase.storage.from(BUCKET).getPublicUrl(path);
+   setAvatarUrl(data.publicUrl);setProfile(old=>old?{...old,avatar_path:path}:old);
+   Alert.alert('Profile photo updated','Your new photograph has been saved securely.');
+  }catch(e){setError(e instanceof Error?e.message:'We could not upload your photograph. Please try again.');}
+  finally{setBusy(false);}
+ }
+
+ function photoOptions(){
+  Alert.alert('Update profile photo','Choose how you would like to add your photograph.',[
+   {text:'Take a photo',onPress:()=>void choosePhoto('camera')},
+   {text:'Upload from gallery',onPress:()=>void choosePhoto('library')},
+   {text:'Cancel',style:'cancel'}
+  ]);
+ }
+
+ async function setBiometric(kind:'fingerprint'|'face',enabled:boolean){
+  if(!supabase||!user||!profile)return;
+  const wanted=kind==='fingerprint'?LocalAuthentication.AuthenticationType.FINGERPRINT:LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION;
+  if(enabled){
+   const hasHardware=await LocalAuthentication.hasHardwareAsync();
+   const enrolled=await LocalAuthentication.isEnrolledAsync();
+   if(!hasHardware||!enrolled||!biometricTypes.includes(wanted)){
+    Alert.alert('Biometric authentication unavailable',kind==='fingerprint'?'This device does not have an enrolled fingerprint sensor.':'This device does not have enrolled facial recognition.');return;
+   }
+   const result=await LocalAuthentication.authenticateAsync({promptMessage:kind==='fingerprint'?'Verify fingerprint to enable secure sign-in':'Verify your face to enable secure sign-in',cancelLabel:'Cancel',disableDeviceFallback:true});
+   if(!result.success)return;
+  }
+  setBusy(true);setError('');
+  const column=kind==='fingerprint'?'biometric_fingerprint_enabled':'biometric_face_enabled';
+  const {error:updateError}=await supabase.from('user_profiles').update({[column]:enabled}).eq('user_id',user.id);
+  if(updateError)setError(updateError.message);
+  else setProfile(old=>old?{...old,[column]:enabled}:old);
+  setBusy(false);
+ }
+
+ const name=profile?.display_name||user?.user_metadata?.display_name||'PRICEWATCH member';
+ const joined=user?.created_at?new Date(user.created_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'Member';
+ const fingerprintAvailable=biometricTypes.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
+ const faceAvailable=biometricTypes.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
+
+ if(loading)return <View style={s.loading}><ActivityIndicator size="large" color={theme.colors.green}/><Text style={s.muted}>Loading your account…</Text></View>;
+ if(!isSupabaseConfigured)return <View style={s.page}><Text style={s.pageTitle}>My Account</Text><View style={s.emptyCard}><Text style={s.cardTitle}>Connection not configured</Text><Text style={s.muted}>Account services are temporarily unavailable.</Text></View></View>;
+
+ return <View style={s.screen}>
+  <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+   <View style={s.header}>
+    <Pressable accessibilityLabel="Open home" onPress={()=>router.push('/')} style={s.headerIcon}><Ionicons name="menu" size={25} color="#fff"/></Pressable>
+    <View style={s.brandMark}><Text style={s.brandP}>P</Text></View>
+    <View style={s.brandCopy}><Text style={s.brand}>PRICEWATCH <Text style={s.brandGold}>AFRICA</Text></Text><Text style={s.tagline}>Market Prices • Trends • Alerts • Verified Information</Text></View>
+    <Pressable accessibilityLabel="Account security" onPress={()=>router.push('/account-security')} style={s.headerIcon}><Ionicons name="settings-sharp" size={23} color="#fff"/></Pressable>
+   </View>
+
+   <View style={s.intro}>
+    <Ionicons name="person" size={35} color={theme.colors.green}/>
+    <View style={{flex:1}}><Text style={s.pageTitle}>My Account</Text><Text style={s.introCopy}>Manage your profile, security and app preferences</Text></View>
+   </View>
+
+   {user?<View style={s.profileCard}>
+    <View style={s.avatarWrap}>
+     {avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar}/>:<View style={s.avatarFallback}><Ionicons name="person" size={68} color="#fff"/></View>}
+     <Pressable accessibilityLabel="Update profile photo" onPress={photoOptions} style={s.cameraButton}><Ionicons name="camera" size={20} color="#fff"/></Pressable>
+    </View>
+    <View style={s.profileInfo}>
+     <View style={s.nameLine}><Text numberOfLines={2} style={s.profileName}>{name}</Text><Ionicons name="checkmark-circle" size={22} color={theme.colors.gold}/></View>
+     <Text style={s.memberType}>PRICEWATCH member</Text>
+     <View style={s.detailLine}><Ionicons name="mail" size={17} color="#fff"/><Text style={s.detailText} numberOfLines={1}>{user.email}</Text></View>
+     {!!profile?.phone_e164&&<View style={s.detailLine}><Ionicons name="call" size={17} color="#fff"/><Text style={s.detailText}>{profile.phone_e164}</Text></View>}
+     <View style={s.detailLine}><Ionicons name="calendar" size={17} color="#fff"/><Text style={s.detailText}>Member since {joined}</Text></View>
+    </View>
+    <View style={s.authBadge}><Ionicons name="shield-checkmark" size={18} color="#087C3B"/><Text style={s.authText}>Authenticated</Text></View>
+   </View>:<View style={s.emptyCard}><Text style={s.cardTitle}>Welcome to PRICEWATCH</Text><Text style={s.muted}>Sign in to manage your profile and account security.</Text><Pressable onPress={()=>router.push('/auth')} style={s.primaryButton}><Text style={s.primaryText}>Sign in or create account</Text></Pressable></View>}
+
+   {user&&<View style={s.bioCard}>
+    <View style={s.bioShield}><Ionicons name="shield-checkmark" size={35} color="#fff"/></View>
+    <View style={s.bioIntro}><Text style={s.bioTitle}>Biometric Security</Text><Text style={s.bioSub}>Use your face or fingerprint for quick and secure verification.</Text></View>
+    <View style={s.bioOptions}>
+     <Pressable onPress={()=>void setBiometric('fingerprint',!profile?.biometric_fingerprint_enabled)} style={s.bioOption}>
+      <MaterialCommunityIcons name="fingerprint" size={33} color={fingerprintAvailable?theme.colors.green:'#9AA69E'}/>
+      <Text style={s.bioOptionText}>Fingerprint</Text>
+      <Ionicons name={profile?.biometric_fingerprint_enabled?'toggle':'toggle-outline'} size={29} color={profile?.biometric_fingerprint_enabled?theme.colors.green:'#9AA69E'}/>
+     </Pressable>
+     <Pressable onPress={()=>void setBiometric('face',!profile?.biometric_face_enabled)} style={s.bioOption}>
+      <MaterialCommunityIcons name="face-recognition" size={31} color={faceAvailable?theme.colors.green:'#9AA69E'}/>
+      <Text style={s.bioOptionText}>Face recognition</Text>
+      <Ionicons name={profile?.biometric_face_enabled?'toggle':'toggle-outline'} size={29} color={profile?.biometric_face_enabled?theme.colors.green:'#9AA69E'}/>
+     </Pressable>
+    </View>
+   </View>}
+
+   {user&&<View style={s.grid}>
+    <ActionTile icon="person-circle-outline" color="#A52BE2" title="Edit Profile" subtitle="Update your name and phone" onPress={()=>router.push('/edit-profile')}/>
+    <ActionTile icon="mail-outline" color={theme.colors.gold} title="Change Email" subtitle="Update your email address" onPress={()=>router.push('/account-security')}/>
+    <ActionTile icon="lock-closed" color="#8B13D1" title="Change Password" subtitle="Create a new secure password" onPress={()=>router.push('/account-security')}/>
+    <ActionTile icon="shield-checkmark" color="#8B13D1" title="Two-Factor Auth" subtitle="Additional account protection" onPress={()=>router.push('/account-security')}/>
+    <ActionTile icon="finger-print" color="#8B13D1" title="Biometric Login" subtitle="Fingerprint and face verification" onPress={()=>router.push('/account-security')}/>
+    <ActionTile icon="camera" color="#087C35" title="Update Photo" subtitle="Take a photo or upload from gallery" onPress={photoOptions}/>
+    <ActionTile icon="phone-portrait-outline" color="#1678C8" title="Current Device" subtitle="This signed-in device" onPress={()=>Alert.alert('Current device','You are signed in on this device. Sign out below to end this session.')}/>
+    {canInvite&&<ActionTile icon="person-add" color={theme.colors.gold} title="Invite a User" subtitle="Invite a new PRICEWATCH member" onPress={()=>router.push('/invite-user')}/>}
+   </View>}
+
+   {user&&<View style={s.lowerGrid}>
+    <View style={s.lowerCard}>
+     <View style={s.lowerHeading}><Ionicons name="pulse" size={22} color={theme.colors.green}/><Text style={s.lowerTitle}>Recent Activity</Text></View>
+     <View style={s.activityEmpty}><Ionicons name="time-outline" size={23} color={theme.colors.muted}/><Text style={s.muted}>Your recent account activity will appear here as you use PRICEWATCH AFRICA.</Text></View>
+    </View>
+    <View style={s.lowerCard}>
+     <View style={s.lowerHeading}><Ionicons name="phone-portrait" size={21} color={theme.colors.green}/><Text style={s.lowerTitle}>Current Device</Text></View>
+     <View style={s.deviceRow}><Ionicons name="phone-portrait-outline" size={31} color={theme.colors.green}/><View style={{flex:1}}><Text style={s.deviceTitle}>This device</Text><Text style={s.deviceSub}>Authenticated session</Text></View><View style={s.thisDevice}><Text style={s.thisDeviceText}>Active</Text></View></View>
+     <Pressable onPress={signOut} style={s.signOutAll}><Ionicons name="log-out-outline" size={18} color="#C83232"/><Text style={s.signOutText}>Sign out of this device</Text></Pressable>
+    </View>
+   </View>}
+
+   {!!error&&<Text style={s.error}>{error}</Text>}
+   {busy&&<View style={s.busy}><ActivityIndicator color={theme.colors.green}/><Text style={s.muted}>Saving securely…</Text></View>}
+   <Pressable onPress={()=>router.push('/developers')} style={s.teamLink}><Text style={s.teamText}>Meet the development team  ↗</Text></Pressable>
+  </ScrollView>
+  <View style={s.bottomNav}>
+   <NavItem icon="home-outline" label="Home" onPress={()=>router.push('/')}/>
+   <NavItem icon="storefront-outline" label="Markets" onPress={()=>router.push('/search')}/>
+   <NavItem icon="search" label="Search" onPress={()=>router.push('/search')}/>
+   <NavItem icon="notifications-outline" label="Alerts" onPress={()=>router.push('/trends')}/>
+   <NavItem icon="person" label="Account" active/>
+  </View>
+ </View>;
 }
-const s=StyleSheet.create({page:{flex:1,padding:20,paddingTop:55,gap:18,backgroundColor:theme.colors.background},title:{fontSize:26,fontWeight:'900',color:theme.colors.ink},card:{backgroundColor:'#fff',padding:24,borderRadius:18,alignItems:'center',gap:12,borderWidth:1,borderColor:theme.colors.border},name:{fontWeight:'800',fontSize:17,color:theme.colors.ink},copy:{fontSize:13,lineHeight:20,color:theme.colors.muted,textAlign:'center'},muted:{fontSize:12,color:theme.colors.muted},secondary:{borderWidth:1,borderColor:theme.colors.green,padding:14,borderRadius:12,alignSelf:'stretch',alignItems:'center'},secondaryText:{color:theme.colors.green,fontWeight:'900'},primary:{backgroundColor:theme.colors.greenDark,padding:14,borderRadius:12,alignSelf:'stretch',alignItems:'center'},primaryText:{color:'#fff',fontWeight:'900'},status:{backgroundColor:'#E8F4EC',paddingHorizontal:12,paddingVertical:7,borderRadius:20},statusText:{color:theme.colors.greenDark,fontSize:11,fontWeight:'800'},teamLink:{alignSelf:'center',paddingVertical:12,paddingHorizontal:16},teamLinkText:{color:theme.colors.purple,fontSize:12,fontWeight:'900'},error:{color:'#B42318',fontSize:12}});
+
+function ActionTile({icon,color,title,subtitle,onPress}:{icon:any;color:string;title:string;subtitle:string;onPress:()=>void}){
+ return <Pressable onPress={onPress} style={({pressed})=>[s.tile,pressed&&{opacity:.78}]}>
+  <Ionicons name={icon} size={31} color={color}/>
+  <Text style={s.tileTitle}>{title}</Text><Text style={s.tileSubtitle}>{subtitle}</Text>
+ </Pressable>;
+}
+function NavItem({icon,label,onPress,active=false}:{icon:any;label:string;onPress?:()=>void;active?:boolean}){
+ return <Pressable onPress={onPress} style={s.navItem}><Ionicons name={icon} size={22} color={active?theme.colors.gold:'#fff'}/><Text style={[s.navLabel,active&&{color:theme.colors.gold}]}>{label}</Text></Pressable>;
+}
+
+const s=StyleSheet.create({
+ screen:{flex:1,backgroundColor:'#F5F6FA'},scroll:{paddingBottom:18},
+ loading:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.colors.background},
+ header:{backgroundColor:'#07532F',paddingTop:13,paddingBottom:23,paddingHorizontal:15,flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:5,borderBottomColor:theme.colors.gold},
+ headerIcon:{width:32,alignItems:'center',justifyContent:'center'},
+ brandMark:{width:48,height:48,borderRadius:14,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
+ brandP:{fontSize:36,fontWeight:'900',color:'#07532F'},
+ brandCopy:{flex:1,gap:2},
+ brand:{fontSize:17,fontWeight:'900',color:'#fff',letterSpacing:-.5},
+ brandGold:{color:'#FFC928'},
+ tagline:{fontSize:9,color:'#E5F3E9'},
+ intro:{paddingHorizontal:20,paddingTop:17,paddingBottom:15,flexDirection:'row',alignItems:'center',gap:13},
+ pageTitle:{fontSize:25,fontWeight:'900',color:'#10251A',letterSpacing:-.5},
+ introCopy:{fontSize:11,color:'#31483B',marginTop:2},
+ profileCard:{marginHorizontal:15,backgroundColor:'#6416A8',borderRadius:22,padding:16,flexDirection:'row',alignItems:'center',gap:12,overflow:'hidden',minHeight:190},
+ avatarWrap:{width:112,height:112,borderRadius:58,borderWidth:4,borderColor:'#fff',padding:3,position:'relative'},
+ avatar:{width:'100%',height:'100%',borderRadius:55,backgroundColor:'#E9E9E9'},
+ avatarFallback:{flex:1,borderRadius:55,backgroundColor:'#A77BC6',alignItems:'center',justifyContent:'center'},
+ cameraButton:{position:'absolute',right:-5,bottom:-2,width:36,height:36,borderRadius:18,backgroundColor:'#0A8B37',borderWidth:2,borderColor:'#fff',alignItems:'center',justifyContent:'center'},
+ profileInfo:{flex:1,gap:8},
+ nameLine:{flexDirection:'row',alignItems:'center',gap:5},
+ profileName:{fontSize:17,fontWeight:'900',color:'#fff',flexShrink:1},
+ memberType:{fontSize:12,color:'#F0DDFB',marginTop:-5},
+ detailLine:{flexDirection:'row',alignItems:'center',gap:8},
+ detailText:{fontSize:11,color:'#fff',flexShrink:1},
+ authBadge:{position:'absolute',top:15,right:12,backgroundColor:'#fff',borderRadius:20,paddingHorizontal:9,paddingVertical:6,flexDirection:'row',alignItems:'center',gap:4},
+ authText:{fontSize:10,fontWeight:'900',color:'#10251A'},
+ bioCard:{marginHorizontal:15,marginTop:14,backgroundColor:'#DDF6E7',borderRadius:20,padding:13,flexDirection:'row',alignItems:'center',gap:10,borderWidth:1,borderColor:'#C2E9D0'},
+ bioShield:{width:48,height:48,borderRadius:15,backgroundColor:'#0A873D',alignItems:'center',justifyContent:'center'},
+ bioIntro:{flex:1,gap:4},
+ bioTitle:{fontSize:14,fontWeight:'900',color:'#10251A'},
+ bioSub:{fontSize:10,lineHeight:15,color:'#344D3D'},
+ bioOptions:{gap:6},
+ bioOption:{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:'#fff',borderRadius:12,paddingHorizontal:8,paddingVertical:7,minWidth:142},
+ bioOptionText:{fontSize:9,fontWeight:'800',color:'#17271D',flex:1},
+ grid:{marginHorizontal:15,marginTop:14,flexDirection:'row',flexWrap:'wrap',gap:9},
+ tile:{width:'23.5%',minHeight:120,flexGrow:1,flexBasis:'22%',backgroundColor:'#fff',borderRadius:17,paddingVertical:13,paddingHorizontal:5,alignItems:'center',justifyContent:'center',gap:5,borderWidth:1,borderColor:'#E7E7ED',elevation:2,shadowColor:'#182337',shadowOffset:{width:0,height:3},shadowOpacity:.08,shadowRadius:5},
+ tileTitle:{fontSize:11,fontWeight:'900',color:'#101010',textAlign:'center'},
+ tileSubtitle:{fontSize:9,lineHeight:13,color:'#34433A',textAlign:'center'},
+ lowerGrid:{marginHorizontal:15,marginTop:14,gap:10},
+ lowerCard:{backgroundColor:'#fff',borderRadius:19,padding:15,borderWidth:1,borderColor:'#E7E7ED',elevation:2,gap:13},
+ lowerHeading:{flexDirection:'row',alignItems:'center',gap:9},
+ lowerTitle:{fontSize:15,fontWeight:'900',color:'#111'},
+ activityEmpty:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:7},
+ deviceRow:{flexDirection:'row',alignItems:'center',gap:10},
+ deviceTitle:{fontSize:13,fontWeight:'900',color:'#17271D'},
+ deviceSub:{fontSize:10,color:theme.colors.muted,marginTop:2},
+ thisDevice:{backgroundColor:'#DDF6E7',paddingHorizontal:9,paddingVertical:5,borderRadius:14},
+ thisDeviceText:{fontSize:10,fontWeight:'900',color:'#087C3B'},
+ signOutAll:{borderWidth:1,borderColor:'#E9A0A0',borderRadius:12,padding:11,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},
+ signOutText:{fontSize:11,fontWeight:'900',color:'#C83232'},
+ teamLink:{alignSelf:'center',paddingVertical:16},
+ teamText:{color:theme.colors.purple,fontWeight:'900',fontSize:12},
+ bottomNav:{backgroundColor:'#07532F',paddingHorizontal:10,paddingTop:9,paddingBottom:13,flexDirection:'row',justifyContent:'space-around',borderTopWidth:3,borderTopColor:theme.colors.gold},
+ navItem:{alignItems:'center',gap:3,minWidth:48},
+ navLabel:{fontSize:9,fontWeight:'800',color:'#fff'},
+ emptyCard:{margin:20,padding:22,backgroundColor:'#fff',borderRadius:18,alignItems:'center',gap:12},
+ cardTitle:{fontSize:19,fontWeight:'900',color:theme.colors.ink},
+ muted:{fontSize:12,lineHeight:18,color:theme.colors.muted,textAlign:'center'},
+ primaryButton:{backgroundColor:theme.colors.greenDark,padding:14,borderRadius:12,alignSelf:'stretch',alignItems:'center'},
+ primaryText:{color:'#fff',fontWeight:'900'},
+ error:{marginHorizontal:20,color:'#B42318',fontSize:12},
+ busy:{alignItems:'center',gap:5,padding:10}
+});
