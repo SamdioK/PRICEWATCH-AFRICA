@@ -18,11 +18,12 @@ type Listing = {
   };
 };
 
-const iconFor = (key: string | null) => ({
+const serviceIcons: Record<string,string> = {
   shirt: '👕', scissors: '✂️', laptop: '💻', smartphone: '📱', 'book-open': '📚',
   printer: '🖨️', briefcase: '💼', house: '🏠', sparkles: '✨', utensils: '🍲',
   truck: '🚚', sprout: '🌱', camera: '📷', 'heart-pulse': '💚',
-}[key || ''] || '🛍️');
+};
+const iconFor = (key: string | null) => serviceIcons[key || ''] || '🛍️';
 
 function money(value: number, currency: string) {
   try { return new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value); }
@@ -135,6 +136,7 @@ export default function OrderServicesScreen() {
           <Text style={s.heroCopy}>Find trusted local shops and professionals, request what you need and let our delivery team bring eligible orders to you.</Text>
           <View style={s.promise}><Text style={s.promiseIcon}>🚚</Text><Text style={s.promiseText}>Shop locally · Request delivery · Track fulfilment</Text></View>
         </View>
+        <Pressable onPress={() => router.push('/register-shop')} style={s.registerLink}><Text style={s.registerLinkText}>Own a shop or offer a service? Register your business  →</Text></Pressable>
 
         <Text style={s.sectionTitle}>What are you looking for?</Text>
         <TextInput value={query} onChangeText={setQuery} placeholder="Search shops, books, clothing, repairs…" placeholderTextColor="#87938B" style={s.search} />
@@ -156,6 +158,7 @@ export default function OrderServicesScreen() {
           <Text style={s.emptyIcon}>🛍️</Text>
           <Text style={s.emptyTitle}>No verified listings in this selection yet</Text>
           <Text style={s.sub}>We will show shops and service providers here as they complete registration and verification. No sample shops or invented prices are displayed.</Text>
+          <Pressable onPress={() => router.push('/register-shop')} style={s.reset}><Text style={s.resetText}>Register your shop or service business</Text></Pressable>
           <Pressable onPress={() => { setSelectedCategory(null); setSelectedState(null); setSelectedLga(null); setQuery(''); }} style={s.reset}><Text style={s.resetText}>Clear filters</Text></Pressable>
         </View>
         : visibleListings.map(item => <View key={item.id} style={s.listing}>
@@ -193,7 +196,7 @@ export default function OrderServicesScreen() {
 
 const s=StyleSheet.create({
   page:{flex:1,backgroundColor:'#F4F6F3'},content:{padding:18,paddingBottom:34,gap:14},
-  top:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:4},back:{color:'#16784A',fontSize:14,fontWeight:'800'},brand:{color:'#17251D',fontSize:14,fontWeight:'900'},brandGreen:{color:'#16784A'},
+  top:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:4},back:{color:'#16784A',fontSize:14,fontWeight:'800'},brand:{color:'#17251D',fontSize:14,fontWeight:'900'},brandGreen:{color:'#16784A'},registerLink:{backgroundColor:'#F1E8FA',borderWidth:1,borderColor:'#E0D0EF',borderRadius:12,padding:12,alignItems:'center'},registerLinkText:{color:'#6416A8',fontSize:10,fontWeight:'900'},
   hero:{backgroundColor:'#105B38',borderRadius:20,padding:19,gap:9},eyebrow:{color:'#E7C76F',fontSize:9,fontWeight:'900',letterSpacing:1.4},title:{color:'#FFFFFF',fontSize:27,fontWeight:'900'},heroCopy:{color:'#E0EEE5',fontSize:12,lineHeight:18},promise:{flexDirection:'row',alignItems:'center',gap:8,marginTop:4},promiseIcon:{fontSize:17},promiseText:{color:'#F6E8C8',fontSize:10,fontWeight:'800'},
   sectionTitle:{color:'#17251D',fontSize:16,fontWeight:'900'},search:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:13,paddingHorizontal:13,paddingVertical:12,color:'#17251D',fontSize:12},
   filters:{flexDirection:'row',gap:9},filter:{flex:1,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:12,padding:11},filterCaption:{color:'#849087',fontSize:8,fontWeight:'900',letterSpacing:0.8},filterValue:{color:'#26362C',fontSize:11,fontWeight:'800',marginTop:5},
