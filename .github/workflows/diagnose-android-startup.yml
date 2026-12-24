@@ -1,0 +1,36 @@
+name: Diagnose Android app startup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Generate npm lockfile
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Check Expo configuration
+        run: npx expo config --type public
+
+      - name: Run Expo dependency diagnostics
+        run: npx expo-doctor
+
+      - name: Export Android JavaScript bundle
+        run: npx expo export --platform android
