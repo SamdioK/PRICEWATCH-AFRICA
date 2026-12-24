@@ -4,7 +4,7 @@
     "slug": "pricewatch-africa",
     "owner": "samdios-goshenland",
     "scheme": "pricewatch",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -15,7 +15,7 @@
     ],
     "android": {
       "package": "com.pricewatchafrica.mobile",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/pricewatch-adaptive-foreground.png",
         "backgroundColor": "#07532F"
