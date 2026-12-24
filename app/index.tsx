@@ -6,7 +6,7 @@ import { theme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
 type Category = { id: string; name: string; slug: string; description: string | null };
-type HomeStats = { products: number; markets: number; observations: number };
+type HomeStats = { products: number; markets: number; observations: number; states: number; localGovernments: number };
 type GeoOption = { id: string; name: string };
 
 const categoryPhotos: Record<string, string> = {
@@ -45,7 +45,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [categories, setCategories] = useState<Category[]>([]);
-  const [stats, setStats] = useState<HomeStats>({ products: 0, markets: 0, observations: 0 });
+  const [stats, setStats] = useState<HomeStats>({ products: 0, markets: 0, observations: 0, states: 0, localGovernments: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
@@ -64,18 +64,20 @@ export default function HomeScreen() {
     }
     if (refresh) setRefreshing(true);
     try {
-      const [categoryResult, productResult, marketResult, observationResult, stateResult] = await Promise.all([
+      const [categoryResult, productResult, marketResult, observationResult, stateResult, lgaCountResult] = await Promise.all([
         supabase.from('product_categories').select('id,name,slug,description').eq('is_active', true).order('sort_order'),
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
         supabase.from('markets').select('id', { count: 'exact', head: true }).eq('is_active', true),
         supabase.from('price_observations').select('id', { count: 'exact', head: true }).eq('is_current', true),
         supabase.from('states').select('id,name').eq('is_active', true).order('name'),
+        supabase.from('local_governments').select('id', { count: 'exact', head: true }).eq('is_active', true),
       ]);
       if (categoryResult.error) throw categoryResult.error;
       if (productResult.error) throw productResult.error;
       if (marketResult.error) throw marketResult.error;
       if (observationResult.error) throw observationResult.error;
       if (stateResult.error) throw stateResult.error;
+      if (lgaCountResult.error) throw lgaCountResult.error;
       setCategories(categoryResult.data ?? []);
       setStates(stateResult.data ?? []);
       setSelectedState(previous => previous || stateResult.data?.find(item => item.name === 'Benue')?.id || null);
@@ -83,6 +85,8 @@ export default function HomeScreen() {
         products: productResult.count ?? 0,
         markets: marketResult.count ?? 0,
         observations: observationResult.count ?? 0,
+        states: stateResult.data?.length ?? 0,
+        localGovernments: lgaCountResult.count ?? 0,
       });
       setDataMessage('');
     } catch (error) {
@@ -196,6 +200,12 @@ export default function HomeScreen() {
           <View style={styles.statCell}><Text style={styles.statValue}>{loading ? '—' : stats.markets.toLocaleString('en-NG')}</Text><Text style={styles.statLabel}>MARKETS</Text></View>
           <View style={styles.statDivider} />
           <View style={styles.statCell}><Text style={styles.statValue}>{loading ? '—' : stats.observations.toLocaleString('en-NG')}</Text><Text style={styles.statLabel}>LIVE OBSERVATIONS</Text></View>
+        </View>
+
+        <View style={styles.coveragePanel}>
+          <View style={styles.coverageHeader}><Text style={styles.coverageTitle}>Nigeria administrative coverage</Text><Text style={styles.coverageTag}>DIRECTORY</Text></View>
+          <View style={styles.coverageStats}><View style={styles.coverageCell}><Text style={styles.coverageValue}>{loading ? '—' : stats.states}</Text><Text style={styles.coverageLabel}>STATES + FCT</Text></View><View style={styles.coverageDivider}/><View style={styles.coverageCell}><Text style={styles.coverageValue}>{loading ? '—' : stats.localGovernments}</Text><Text style={styles.coverageLabel}>LOCAL GOVERNMENTS</Text></View></View>
+          <Text style={styles.coverageNote}>Administrative directory coverage, not a claim that every market or delivery route is active.</Text>
         </View>
 
         <View style={styles.sectionHeader}>
@@ -335,6 +345,16 @@ const styles = StyleSheet.create({
   statLabel: { color: '#829087', fontSize: 7, fontWeight: '900', letterSpacing: 0.75, textAlign: 'center' },
   statDivider: { width: 1, height: 29, backgroundColor: '#E7ECE7' },
   textLink: { color: '#6416A8', fontSize: 9, fontWeight: '900', letterSpacing: 0.3 },
+  coveragePanel: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DDE7DF', borderRadius: 15, padding: 13, gap: 9 },
+  coverageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  coverageTitle: { color: '#17251D', fontSize: 11, fontWeight: '900' },
+  coverageTag: { color: '#6416A8', fontSize: 7, fontWeight: '900', letterSpacing: 0.9 },
+  coverageStats: { flexDirection: 'row', alignItems: 'center' },
+  coverageCell: { flex: 1, alignItems: 'center', gap: 3 },
+  coverageValue: { color: '#105B38', fontSize: 20, fontWeight: '900' },
+  coverageLabel: { color: '#829087', fontSize: 7, fontWeight: '900', letterSpacing: 0.6 },
+  coverageDivider: { width: 1, height: 30, backgroundColor: '#E7ECE7' },
+  coverageNote: { color: '#829087', fontSize: 8, lineHeight: 12 },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
   categoryCard: { width: '31.7%', minHeight: 126, borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1', backgroundColor: '#FFFFFF', padding: 5, justifyContent: 'flex-start', overflow: 'hidden' },
   categoryPhoto: { width: '100%', height: 78, borderRadius: 11, overflow: 'hidden', justifyContent: 'flex-start', backgroundColor: '#E8EEE9' },
