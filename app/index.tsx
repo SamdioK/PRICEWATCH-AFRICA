@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
-type Category = { id: string; name: string; description: string | null };
+type Category = { id: string; name: string; slug: string; description: string | null };
 type HomeStats = { products: number; markets: number; observations: number };
 
 const categoryMarks: Record<string, string> = {
@@ -46,7 +46,7 @@ export default function HomeScreen() {
     if (refresh) setRefreshing(true);
     try {
       const [categoryResult, productResult, marketResult, observationResult] = await Promise.all([
-        supabase.from('product_categories').select('id,name,description').eq('is_active', true).order('sort_order'),
+        supabase.from('product_categories').select('id,name,slug,description').eq('is_active', true).order('sort_order'),
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
         supabase.from('markets').select('id', { count: 'exact', head: true }).eq('is_active', true),
         supabase.from('price_observations').select('id', { count: 'exact', head: true }).eq('is_current', true),
