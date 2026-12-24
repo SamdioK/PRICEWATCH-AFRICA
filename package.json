@@ -28,7 +28,9 @@
     "expo-asset": "~11.1.7",
     "expo-file-system": "~18.1.11",
     "expo-font": "~13.3.2",
-    "expo-keep-awake": "~14.1.4"
+    "expo-keep-awake": "~14.1.4",
+    "@expo/vector-icons": "^14.1.0",
+    "expo-local-authentication": "~16.0.5"
   },
   "devDependencies": {
     "@types/react": "~19.0.10",
