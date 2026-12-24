@@ -25,7 +25,7 @@ export default function AuthScreen(){
     setBusy(true);
     try{
       if(mode==='signup'){
-        const {data,error}=await supabase.auth.signUp({email:cleanEmail,password,options:{data:{display_name:name.trim()},emailRedirectTo:Linking.createURL('/auth/callback')}});
+        const {data,error}=await supabase.auth.signUp({email:cleanEmail,password,options:{data:{display_name:name.trim()},emailRedirectTo:'pricewatch://auth/callback'}});
         if(error)throw error;
         setPassword('');
         setName('');
