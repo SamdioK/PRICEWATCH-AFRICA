@@ -19,7 +19,7 @@ export default function ProfileScreen(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [canInvite,setCanInvite]=useState(false);
- const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);
+ const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);\n const [biometricVerified,setBiometricVerified]=useState(false);
 
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
@@ -100,12 +100,23 @@ export default function ProfileScreen(){
   setBusy(false);
  }
 
+ async function retryBiometric(){
+  const auth=await LocalAuthentication.authenticateAsync({promptMessage:'Verify your identity to open your PRICEWATCH account',cancelLabel:'Cancel',disableDeviceFallback:true});
+  setBiometricVerified(auth.success);
+ }
  const name=profile?.display_name||user?.user_metadata?.display_name||'PRICEWATCH member';
  const joined=user?.created_at?new Date(user.created_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'Member';
  const fingerprintAvailable=biometricTypes.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
  const faceAvailable=biometricTypes.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
 
  if(loading)return <View style={s.loading}><ActivityIndicator size="large" color={theme.colors.green}/><Text style={s.muted}>Loading your account…</Text></View>;
+ if(user&&profile&&(profile.biometric_fingerprint_enabled||profile.biometric_face_enabled)&&!biometricVerified)return <View style={s.lockScreen}>
+  <View style={s.lockIcon}><Ionicons name="lock-closed" size={42} color="#fff"/></View>
+  <Text style={s.lockTitle}>Verify your identity</Text>
+  <Text style={s.muted}>Use your enabled fingerprint or facial recognition to securely open your account.</Text>
+  <Pressable onPress={()=>void retryBiometric()} style={s.primaryButton}><Text style={s.primaryText}>Verify and continue</Text></Pressable>
+  <Pressable onPress={async()=>{await supabase?.auth.signOut();setUser(null);setProfile(null);}}><Text style={s.lockSignOut}>Sign out</Text></Pressable>
+ </View>;
  if(!isSupabaseConfigured)return <View style={s.page}><Text style={s.pageTitle}>My Account</Text><View style={s.emptyCard}><Text style={s.cardTitle}>Connection not configured</Text><Text style={s.muted}>Account services are temporarily unavailable.</Text></View></View>;
 
  return <View style={s.screen}>
@@ -203,7 +214,7 @@ function NavItem({icon,label,onPress,active=false}:{icon:any;label:string;onPres
 
 const s=StyleSheet.create({
  screen:{flex:1,backgroundColor:'#F5F6FA'},scroll:{paddingBottom:18},
- loading:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.colors.background},
+ loading:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.colors.background},\n lockScreen:{flex:1,backgroundColor:theme.colors.background,alignItems:'center',justifyContent:'center',padding:28,gap:16},\n lockIcon:{width:82,height:82,borderRadius:28,backgroundColor:theme.colors.greenDark,alignItems:'center',justifyContent:'center'},\n lockTitle:{fontSize:24,fontWeight:'900',color:theme.colors.ink},\n lockSignOut:{color:theme.colors.danger,fontWeight:'800',padding:12},
  header:{backgroundColor:'#07532F',paddingTop:13,paddingBottom:23,paddingHorizontal:15,flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:5,borderBottomColor:theme.colors.gold},
  headerIcon:{width:32,alignItems:'center',justifyContent:'center'},
  brandMark:{width:48,height:48,borderRadius:14,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
