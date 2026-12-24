@@ -36,7 +36,7 @@ begin
    and p.is_active and p.verification_status='verified'
  for share of l;
  if not found then raise exception 'This listing is not currently available'; end if;
- if v_listing.price_type='quote' or v_listing.price_amount is null then
+ if v_listing.price_type<>'fixed' or v_listing.price_amount is null then
    raise exception 'This listing requires a quote. Submit a service enquiry instead';
  end if;
  v_subtotal:=round(v_listing.price_amount*p_quantity,2);
