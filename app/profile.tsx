@@ -19,7 +19,8 @@ export default function ProfileScreen(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [canInvite,setCanInvite]=useState(false);
- const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);\n const [biometricVerified,setBiometricVerified]=useState(false);
+ const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);
+ const [biometricVerified,setBiometricVerified]=useState(false);
 
  const load=useCallback(async()=>{
   if(!supabase){setLoading(false);return;}
@@ -214,7 +215,11 @@ function NavItem({icon,label,onPress,active=false}:{icon:any;label:string;onPres
 
 const s=StyleSheet.create({
  screen:{flex:1,backgroundColor:'#F5F6FA'},scroll:{paddingBottom:18},
- loading:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.colors.background},\n lockScreen:{flex:1,backgroundColor:theme.colors.background,alignItems:'center',justifyContent:'center',padding:28,gap:16},\n lockIcon:{width:82,height:82,borderRadius:28,backgroundColor:theme.colors.greenDark,alignItems:'center',justifyContent:'center'},\n lockTitle:{fontSize:24,fontWeight:'900',color:theme.colors.ink},\n lockSignOut:{color:theme.colors.danger,fontWeight:'800',padding:12},
+ loading:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:theme.colors.background},
+ lockScreen:{flex:1,backgroundColor:theme.colors.background,alignItems:'center',justifyContent:'center',padding:28,gap:16},
+ lockIcon:{width:82,height:82,borderRadius:28,backgroundColor:theme.colors.greenDark,alignItems:'center',justifyContent:'center'},
+ lockTitle:{fontSize:24,fontWeight:'900',color:theme.colors.ink},
+ lockSignOut:{color:theme.colors.danger,fontWeight:'800',padding:12},
  header:{backgroundColor:'#07532F',paddingTop:13,paddingBottom:23,paddingHorizontal:15,flexDirection:'row',alignItems:'center',gap:10,borderBottomWidth:5,borderBottomColor:theme.colors.gold},
  headerIcon:{width:32,alignItems:'center',justifyContent:'center'},
  brandMark:{width:48,height:48,borderRadius:14,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
