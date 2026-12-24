@@ -23,7 +23,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-package-lock
 
-      - name: Publish EAS Update to preview
-        run: npx --yes eas-cli@latest update --channel preview --message "main ${GITHUB_SHA}" --non-interactive
+      - name: Publish EAS Update to preview with project environment
+        run: npx --yes eas-cli@latest update --channel preview --environment preview --message "main ${GITHUB_SHA}" --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
