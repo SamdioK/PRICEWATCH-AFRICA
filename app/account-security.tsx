@@ -29,8 +29,10 @@ export default function AccountSecurityScreen(){
   if(!/^\d{6}$/.test(otp.trim())){setError('Enter the six-digit security code from your email.');return;}
   setBusy(true);
   try{
-   const attrs=pending==='email'?{email:email.trim().toLowerCase(),nonce:otp.trim(),emailRedirectTo:'pricewatch://auth/callback?flow=email'}:{password:newPassword,nonce:otp.trim()};
-   const {error}=await supabase.auth.updateUser(attrs as any);
+   const result=pending==='email'
+    ? await supabase.auth.updateUser({email:email.trim().toLowerCase(),nonce:otp.trim()},{emailRedirectTo:'pricewatch://auth/callback?flow=email'})
+    : await supabase.auth.updateUser({password:newPassword,nonce:otp.trim()});
+   const {error}=result;
    if(error)throw error;
    setOtp('');setPending(null);setNewPassword('');setConfirmPassword('');
    setMessage(pending==='email'?'A confirmation message has been sent to your new email address. Your address will change after you confirm it.':'Your password has been changed successfully.');
@@ -52,14 +54,12 @@ export default function AccountSecurityScreen(){
    <TextInput value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Confirm new password" secureTextEntry autoCapitalize="none" style={s.input}/>
    <Pressable disabled={busy} onPress={()=>requestReauthentication('password')} style={s.secondary}><Text style={s.secondaryText}>Send verification code</Text></Pressable>
   </View>
-  {#if pending}
-  <View style={s.card}>
+  {pending&&<View style={s.card}>
    <Text style={s.heading}>Verify your identity</Text>
    <Text style={s.copy}>Enter the one-time code sent to your confirmed email address to complete the selected change.</Text>
    <TextInput value={otp} onChangeText={setOtp} placeholder="Six-digit security code" keyboardType="number-pad" maxLength={6} style={s.input}/>
    <Pressable disabled={busy} onPress={completeChange} style={s.primary}>{busy?<ActivityIndicator color="#fff"/>:<Text style={s.primaryText}>Confirm and continue</Text>}</Pressable>
-  </View>
-  {/if}
+  </View>}
   {!!error&&<Text style={s.error}>{error}</Text>}{!!message&&<Text style={s.success}>{message}</Text>}
   {busy&&<ActivityIndicator color={theme.colors.green}/>}
  </View>;
