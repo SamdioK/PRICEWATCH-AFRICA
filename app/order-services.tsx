@@ -103,7 +103,7 @@ export default function OrderServicesScreen() {
       Alert.alert('Complete the delivery details', 'Enter the recipient, phone number, delivery address and a valid quantity.'); return;
     }
     setSubmitting(true);
-    const isQuote = orderListing.price_type === 'quote' || orderListing.price_amount == null;
+    const isQuote = orderListing.price_type !== 'fixed' || orderListing.price_amount == null;
     const { data, error: orderError } = isQuote
       ? await supabase.rpc('request_service_quote', {
           p_listing_id: orderListing.id,
