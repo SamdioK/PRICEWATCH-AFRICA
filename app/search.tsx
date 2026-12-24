@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { theme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -13,7 +14,7 @@ type Observation = {
 };
 type Product = {
   id: string; name: string; description: string | null;
-  product_categories: { name: string };
+  product_categories: { name: string; slug: string };
   product_variants: { id: string; variant_name: string; pack_quantity: number; pack_unit: string }[];
 };
 type Market = {
@@ -33,7 +34,9 @@ function formatPrice(amount: number, currency: string) {
 }
 
 export default function SearchScreen() {
-  const [tab, setTab] = useState<Tab>('prices');
+  const params = useLocalSearchParams<{ category?: string }>();
+  const [tab, setTab] = useState<Tab>(params.category ? 'products' : 'prices');
+  const [categorySlug, setCategorySlug] = useState(params.category || '');
   const [query, setQuery] = useState('');
   const [observations, setObservations] = useState<Observation[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -57,7 +60,7 @@ export default function SearchScreen() {
         .select('id,price_amount,currency_code,price_type,observed_at,verification_status,product_variants!inner(variant_name,pack_quantity,pack_unit,products!inner(name)),markets!inner(name,settlements!inner(name,local_governments!inner(name,states!inner(name)))),price_reports(seller_label)')
         .eq('is_current', true).order('observed_at', { ascending: false }).limit(100),
       supabase.from('products')
-        .select('id,name,description,product_categories!inner(name),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
+        .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
         .eq('is_active', true).order('name').range(0, 199),
       supabase.from('markets')
         .select('id,name,address,settlements!inner(name,local_governments!inner(name,states!inner(name)))')
@@ -83,7 +86,7 @@ export default function SearchScreen() {
     if (!supabase || loadingMoreProducts || !hasMoreProducts) return;
     setLoadingMoreProducts(true);
     const { data, count, error: pageError } = await supabase.from('products')
-      .select('id,name,description,product_categories!inner(name),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
+      .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
       .eq('is_active', true).order('name').range(productOffset, productOffset + 199);
     if (pageError) setError(pageError.message);
     else {
@@ -99,7 +102,7 @@ export default function SearchScreen() {
     const m = row.markets?.settlements;
     return !needle || [row.product_variants?.products?.name,row.product_variants?.variant_name,row.markets?.name,m?.name,m?.local_governments?.name,m?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
   }), [observations, needle]);
-  const filteredProducts = useMemo(() => products.filter((p) => !needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).map(v => v.variant_name)].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle)), [products, needle]);
+  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).map(v => v.variant_name)].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
   const filteredMarkets = useMemo(() => markets.filter((m) => !needle || [m.name,m.address,m.settlements?.name,m.settlements?.local_governments?.name,m.settlements?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle)), [markets, needle]);
 
   return (
@@ -115,6 +118,7 @@ export default function SearchScreen() {
           </Pressable>
         ))}
       </View>
+      {tab === 'products' && !!categorySlug && <Pressable onPress={() => setCategorySlug('')} style={s.categoryFilter}><Text style={s.categoryFilterText}>Category filter active · Clear filter ×</Text></Pressable>}
       <View style={s.resultHeading}>
         <View><Text style={s.sectionTitle}>{tab === 'prices' ? 'Published observations' : tab === 'products' ? 'Product catalogue' : 'Market directory'}</Text>
         <Text style={s.resultCount}>{tab === 'prices' ? filteredPrices.length : tab === 'products' ? filteredProducts.length : filteredMarkets.length} records</Text></View>
@@ -163,6 +167,8 @@ export default function SearchScreen() {
 const s = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 18, paddingTop: 22, paddingBottom: 12, gap: 12, backgroundColor: '#F4F6F3' },
   loadMore: { backgroundColor: '#E8F3EC', borderRadius: 12, padding: 13, alignItems: 'center', marginVertical: 8 },
+  categoryFilter: { alignSelf: 'flex-start', backgroundColor: '#F1E8FA', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  categoryFilterText: { color: '#6416A8', fontSize: 9, fontWeight: '900' },
   loadMoreText: { color: '#105B38', fontSize: 11, fontWeight: '900' },
   kicker: { color: '#8B6B31', fontSize: 9, fontWeight: '900', letterSpacing: 1.3 },
   title: { fontSize: 26, fontWeight: '900', color: '#17251D', letterSpacing: -0.7 },
