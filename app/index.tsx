@@ -1,169 +1,307 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { theme } from '@/constants/theme';
+import { supabase } from '@/lib/supabase';
 
-const features = [
-  { icon: '🔎', title: 'Compare prices', detail: 'Explore prices by product and location', route: '/search', tone: 'green' },
-  { icon: '📈', title: 'Price trends', detail: 'Follow how market prices change', route: '/search', tone: 'purple' },
-  { icon: '📝', title: 'Report a price', detail: 'Share an observation from your market', route: '/report', tone: 'gold' },
-  { icon: '🛡️', title: 'Verified information', detail: 'Learn how reports are reviewed', route: '/verification', tone: 'green' },
-  { icon: '🏪', title: 'Find merchants', detail: 'Discover participating local businesses', route: '/search', tone: 'purple' },
-  { icon: '🔔', title: 'Price alerts', detail: 'Stay informed as this feature develops', route: '/profile', tone: 'gold' },
+type Category = { id: string; name: string; description: string | null };
+type HomeStats = { products: number; markets: number; observations: number };
+
+const categoryMarks: Record<string, string> = {
+  'food-staples': '◈',
+  'grains-cereals': '▤',
+  'cooking-oils-fats': '◉',
+  'protein-animal-products': '◇',
+  'fruits-vegetables': '✳',
+  'household-essentials': '⌂',
+  'fuel-energy': 'ϟ',
+  'personal-care': '✦',
+  'building-materials': '▥',
+};
+
+const actions = [
+  { mark: '⌕', title: 'Compare prices', detail: 'Search goods and markets', route: '/search', tone: 'green' },
+  { mark: '＋', title: 'Report a price', detail: 'Contribute a market observation', route: '/report', tone: 'gold' },
+  { mark: '↗', title: 'Price trends', detail: 'Understand market movements', route: '/trends', tone: 'purple' },
+  { mark: '◉', title: 'How verification works', detail: 'See how evidence is reviewed', route: '/verification', tone: 'green' },
 ] as const;
 
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [stats, setStats] = useState<HomeStats>({ products: 0, markets: 0, observations: 0 });
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [dataMessage, setDataMessage] = useState('');
+
+  const loadDashboard = useCallback(async (refresh = false) => {
+    if (!supabase) {
+      setDataMessage('Connect the PRICEWATCH Supabase project to load the live catalogue.');
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    if (refresh) setRefreshing(true);
+    try {
+      const [categoryResult, productResult, marketResult, observationResult] = await Promise.all([
+        supabase.from('product_categories').select('id,name,description').eq('is_active', true).order('sort_order'),
+        supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
+        supabase.from('markets').select('id', { count: 'exact', head: true }).eq('is_active', true),
+        supabase.from('price_observations').select('id', { count: 'exact', head: true }).eq('is_current', true),
+      ]);
+      if (categoryResult.error) throw categoryResult.error;
+      if (productResult.error) throw productResult.error;
+      if (marketResult.error) throw marketResult.error;
+      if (observationResult.error) throw observationResult.error;
+      setCategories(categoryResult.data ?? []);
+      setStats({
+        products: productResult.count ?? 0,
+        markets: marketResult.count ?? 0,
+        observations: observationResult.count ?? 0,
+      });
+      setDataMessage('');
+    } catch (error) {
+      setDataMessage(error instanceof Error ? error.message : 'Live catalogue data could not be loaded.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+
+  const open = (route: string) => router.push(route as never);
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View style={styles.brandLockup}>
-            <View style={styles.brandMark}><Text style={styles.brandMarkText}>₦</Text></View>
-            <View style={styles.brandCopy}>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={styles.brand}>PRICEWATCH <Text style={styles.brandAccent}>AFRICA</Text></Text>
-              <Text style={styles.tagline}>MARKET PRICE INTELLIGENCE</Text>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: 28 }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadDashboard(true)} tintColor={theme.colors.green} />}
+      >
+        <View style={styles.topBar}>
+          <View style={styles.brandRow}>
+            <View style={styles.brandMark}><Text style={styles.brandMarkText}>P</Text></View>
+            <View>
+              <Text style={styles.brandName}>PRICEWATCH <Text style={styles.brandAccent}>AFRICA</Text></Text>
+              <Text style={styles.brandSub}>MARKET PRICE INTELLIGENCE</Text>
             </View>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Open account" style={styles.accountButton} onPress={() => router.push('/profile')}>
-            <Text style={styles.accountIcon}>◎</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open account" onPress={() => open('/profile')} style={styles.avatarButton}>
+            <Text style={styles.avatarMark}>◎</Text>
           </Pressable>
         </View>
+
+        <View style={styles.locationRow}>
+          <View>
+            <Text style={styles.kicker}>BENUE STATE PILOT</Text>
+            <Text style={styles.locationTitle}>The market, made clearer.</Text>
+          </View>
+          <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>Benue, NG</Text></View>
+        </View>
+
+        <Pressable accessibilityRole="button" onPress={() => open('/search')} style={styles.searchBar}>
+          <Text style={styles.searchGlyph}>⌕</Text>
+          <Text style={styles.searchPlaceholder}>What are you looking to buy?</Text>
+          <View style={styles.searchEnd}><Text style={styles.searchEndText}>SEARCH</Text></View>
+        </Pressable>
 
         <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={styles.livePill}><View style={styles.pillDot} /><Text style={styles.pillText}>PRICE TRANSPARENCY FOR ALL</Text></View>
+          <View style={styles.heroCopy}>
+            <View style={styles.heroLabel}><View style={styles.goldDot} /><Text style={styles.heroLabelText}>PRICE TRANSPARENCY FOR ALL</Text></View>
             <Text style={styles.heroEyebrow}>SMARTER BUYING STARTS HERE</Text>
+            <Text style={styles.heroTitle}>Know the price{ '\n' }before you buy.</Text>
+            <Text style={styles.heroBody}>Compare essential goods across markets. Follow changes. Make decisions with better information.</Text>
+            <Pressable accessibilityRole="button" onPress={() => open('/search')} style={styles.heroButton}>
+              <Text style={styles.heroButtonText}>Explore market prices</Text><Text style={styles.heroArrow}>↗</Text>
+            </Pressable>
           </View>
-          <Text style={styles.heroTitle}>Know the price{ '\n' }before you buy.</Text>
-          <Text style={styles.heroBody}>Compare essential-goods prices across markets, track changes and make better-informed decisions.</Text>
-          <Pressable accessibilityRole="button" style={styles.heroButton} onPress={() => router.push('/search')}>
-            <Text style={styles.heroButtonText}>Explore market prices  →</Text>
-          </Pressable>
-          <View style={styles.heroArt} pointerEvents="none">
-            <View style={styles.orbitOne} />
-            <View style={styles.orbitTwo} />
-            <View style={styles.basket}><Text style={styles.basketEmoji}>🛒</Text></View>
-            <View style={styles.artTag}><Text style={styles.artTagText}>PRICE CLARITY</Text></View>
+          <View pointerEvents="none" style={styles.heroArtwork}>
+            <View style={styles.artRingOuter} /><View style={styles.artRingInner} />
+            <View style={styles.artTile}><Text style={styles.artBasket}>▱</Text><View style={styles.artBars}><View style={styles.barOne}/><View style={styles.barTwo}/><View style={styles.barThree}/></View></View>
+            <View style={styles.artCaption}><Text style={styles.artCaptionText}>BUILT ON EVIDENCE</Text></View>
           </View>
-          <View style={styles.heroGoldLine} />
+          <View style={styles.heroRule} />
         </View>
 
-        <View style={styles.sectionHeading}>
-          <View><Text style={styles.sectionTitle}>Explore PRICEWATCH</Text><Text style={styles.sectionSub}>Tools for smarter market decisions</Text></View>
-          <View style={styles.sectionAccent} />
+        <View style={styles.sectionHeader}>
+          <View><Text style={styles.sectionTitle}>Market intelligence</Text><Text style={styles.sectionSub}>A clearer view of everyday essentials</Text></View>
+          <Text style={styles.sectionAccent}>01 / 04</Text>
         </View>
 
-        <View style={styles.featureGrid}>
-          {features.map((item) => (
-            <Pressable key={item.title} accessibilityRole="button" style={styles.featureCard} onPress={() => router.push(item.route as never)}>
-              <View style={[styles.featureIcon, item.tone === 'green' ? styles.iconGreen : item.tone === 'purple' ? styles.iconPurple : styles.iconGold]}>
-                <Text style={styles.featureEmoji}>{item.icon}</Text>
-              </View>
-              <Text style={styles.featureTitle}>{item.title}</Text>
-              <Text style={styles.featureDetail}>{item.detail}</Text>
-              <Text style={styles.featureArrow}>Explore  →</Text>
+        <View style={styles.statsRow}>
+          <View style={styles.statCell}><Text style={styles.statValue}>{loading ? '—' : stats.products.toLocaleString('en-NG')}</Text><Text style={styles.statLabel}>PRODUCTS</Text></View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell}><Text style={styles.statValue}>{loading ? '—' : stats.markets.toLocaleString('en-NG')}</Text><Text style={styles.statLabel}>MARKETS</Text></View>
+          <View style={styles.statDivider} />
+          <View style={styles.statCell}><Text style={styles.statValue}>{loading ? '—' : stats.observations.toLocaleString('en-NG')}</Text><Text style={styles.statLabel}>LIVE OBSERVATIONS</Text></View>
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <View><Text style={styles.sectionTitle}>Browse categories</Text><Text style={styles.sectionSub}>Explore the goods people buy every day</Text></View>
+          <Pressable onPress={() => open('/search')}><Text style={styles.textLink}>VIEW ALL  ↗</Text></Pressable>
+        </View>
+        {loading && categories.length === 0 ? (
+          <View style={styles.loadingPanel}><ActivityIndicator color={theme.colors.green} /><Text style={styles.loadingText}>Loading the product catalogue</Text></View>
+        ) : categories.length > 0 ? (
+          <View style={styles.categoryGrid}>
+            {categories.map((category, index) => (
+              <Pressable key={category.id} accessibilityRole="button" onPress={() => open('/search')} style={styles.categoryCard}>
+                <View style={[styles.categoryMark, index % 3 === 1 ? styles.categoryPurple : index % 3 === 2 ? styles.categoryGold : styles.categoryGreen]}>
+                  <Text style={styles.categorySymbol}>{categoryMarks[category.name.toLowerCase().replace(/\s+/g, '-')] ?? '◈'}</Text>
+                </View>
+                <Text style={styles.categoryName} numberOfLines={2}>{category.name}</Text>
+                <Text style={styles.categoryArrow}>↗</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>Catalogue is being prepared</Text><Text style={styles.emptyBody}>Product categories will appear here as soon as the catalogue is available.</Text></View>
+        )}
+
+        <View style={styles.sectionHeader}>
+          <View><Text style={styles.sectionTitle}>Your tools</Text><Text style={styles.sectionSub}>Everything you need to participate</Text></View>
+        </View>
+        <View style={styles.actionGrid}>
+          {actions.map((item) => (
+            <Pressable key={item.title} accessibilityRole="button" onPress={() => open(item.route)} style={styles.actionCard}>
+              <View style={[styles.actionMark, item.tone === 'purple' ? styles.categoryPurple : item.tone === 'gold' ? styles.categoryGold : styles.categoryGreen]}><Text style={styles.actionGlyph}>{item.mark}</Text></View>
+              <View style={styles.actionCopy}><Text style={styles.actionTitle}>{item.title}</Text><Text style={styles.actionDetail}>{item.detail}</Text></View>
+              <Text style={styles.actionArrow}>↗</Text>
             </Pressable>
           ))}
         </View>
 
-        <View style={styles.regionPanel}>
-          <View style={styles.regionCopy}>
-            <Text style={styles.regionEyebrow}>OUR PILOT REGION</Text>
-            <Text style={styles.regionTitle}>Starting with Benue</Text>
-            <Text style={styles.regionBody}>Building a clearer picture of market prices, one community at a time.</Text>
-            <Pressable onPress={() => router.push('/search')}><Text style={styles.regionLink}>Explore markets  →</Text></Pressable>
-          </View>
-          <View style={styles.regionGraphic}><Text style={styles.regionMap}>⌖</Text><Text style={styles.regionLabel}>BENUE{ '\n' }STATE</Text></View>
-          <View style={styles.regionRule} />
+        <View style={styles.insightPanel}>
+          <View style={styles.insightTop}><Text style={styles.insightEyebrow}>THE BENUE PILOT</Text><Text style={styles.insightIndex}>NIGERIA · 01</Text></View>
+          <Text style={styles.insightTitle}>Local markets. Shared understanding.</Text>
+          <Text style={styles.insightBody}>We are building a dependable picture of essential-goods prices, starting with communities across Benue State.</Text>
+          <Pressable onPress={() => open('/search')} style={styles.insightLink}><Text style={styles.insightLinkText}>Explore the market directory  →</Text></Pressable>
+          <View style={styles.insightOrb}><Text style={styles.insightOrbText}>B</Text></View>
         </View>
 
-        <View style={styles.trustNote}>
-          <Text style={styles.trustIcon}>✓</Text>
-          <View style={styles.trustCopy}><Text style={styles.trustTitle}>Evidence before estimates</Text><Text style={styles.trustBody}>Market prices will only appear when supported by submitted observations, with their source, location and date.</Text></View>
+        <View style={styles.trustPanel}>
+          <View style={styles.trustSeal}><Text style={styles.trustCheck}>✓</Text></View>
+          <View style={styles.trustCopy}><Text style={styles.trustTitle}>Evidence before estimates</Text><Text style={styles.trustBody}>Every published price must carry a product specification, market, observation date and verification status.</Text></View>
         </View>
-
+        {!!dataMessage && <Text style={styles.dataMessage}>{dataMessage}</Text>}
         <Text style={styles.footer}>PRICEWATCH AFRICA  ·  KNOW THE PRICE BEFORE YOU BUY</Text>
       </ScrollView>
 
       <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
         <View style={styles.navItem}><Text style={styles.navActiveIcon}>⌂</Text><Text style={styles.navActiveLabel}>Home</Text></View>
-        <Pressable style={styles.navItem} onPress={() => router.push('/search')}><Text style={styles.navIcon}>⌕</Text><Text style={styles.navLabel}>Markets</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => router.push('/report')}><Text style={styles.navIcon}>＋</Text><Text style={styles.navLabel}>Report</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => router.push('/verification')}><Text style={styles.navIcon}>◷</Text><Text style={styles.navLabel}>Updates</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => router.push('/profile')}><Text style={styles.navIcon}>○</Text><Text style={styles.navLabel}>Account</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/search')}><Text style={styles.navIcon}>⌕</Text><Text style={styles.navLabel}>Markets</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/report')}><Text style={styles.navPlus}>＋</Text><Text style={styles.navLabel}>Report</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/trends')}><Text style={styles.navIcon}>⌁</Text><Text style={styles.navLabel}>Trends</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/profile')}><Text style={styles.navIcon}>○</Text><Text style={styles.navLabel}>Account</Text></Pressable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.colors.background },
-  content: { paddingHorizontal: 18, paddingBottom: 24, gap: 20 },
-  header: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  brandLockup: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandCopy: { flex: 1, minWidth: 0 },
-  brandMark: { width: 39, height: 39, borderRadius: 13, backgroundColor: theme.colors.greenDark, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: theme.colors.gold },
-  brandMarkText: { color: '#FFFFFF', fontSize: 23, fontWeight: '900' },
-  brand: { color: theme.colors.ink, fontSize: 16, fontWeight: '900', letterSpacing: 0.2 },
-  brandAccent: { color: theme.colors.green },
-  tagline: { color: theme.colors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 1.35, marginTop: 3 },
-  accountButton: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
-  accountIcon: { color: theme.colors.greenDark, fontSize: 25, fontWeight: '700' },
-  hero: { minHeight: 300, borderRadius: 24, backgroundColor: theme.colors.greenDark, padding: 21, overflow: 'hidden', justifyContent: 'flex-start' },
-  heroTop: { zIndex: 2, gap: 15, alignItems: 'flex-start' },
-  livePill: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 7 },
-  pillDot: { width: 6, height: 6, borderRadius: 4, backgroundColor: '#E9BD59' },
-  pillText: { color: '#F5E7C7', fontSize: 8, fontWeight: '900', letterSpacing: 1 },
-  heroEyebrow: { color: '#D9E9DE', fontSize: 9, fontWeight: '800', letterSpacing: 1.6, marginTop: 3 },
-  heroTitle: { color: '#FFFFFF', fontSize: 34, lineHeight: 38, fontWeight: '900', marginTop: 12, maxWidth: '82%', zIndex: 2 },
-  heroBody: { color: '#DCEBE1', fontSize: 12, lineHeight: 18, marginTop: 9, maxWidth: '78%', zIndex: 2 },
-  heroButton: { backgroundColor: '#FFFFFF', borderRadius: 11, paddingHorizontal: 14, paddingVertical: 12, alignSelf: 'flex-start', marginTop: 17, zIndex: 3 },
-  heroButtonText: { color: theme.colors.greenDark, fontSize: 11, fontWeight: '900' },
-  heroArt: { position: 'absolute', right: -21, bottom: 8, width: 155, height: 155, alignItems: 'center', justifyContent: 'center' },
-  orbitOne: { position: 'absolute', width: 150, height: 150, borderRadius: 80, borderWidth: 1, borderColor: 'rgba(255,255,255,0.17)' },
-  orbitTwo: { position: 'absolute', width: 112, height: 112, borderRadius: 60, borderWidth: 1, borderColor: 'rgba(214,155,45,0.55)' },
-  basket: { width: 73, height: 73, borderRadius: 24, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
-  basketEmoji: { fontSize: 37 },
-  artTag: { position: 'absolute', bottom: 13, right: 28, backgroundColor: theme.colors.gold, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, transform: [{ rotate: '-5deg' }] },
-  artTagText: { color: '#30230B', fontSize: 7, fontWeight: '900', letterSpacing: 0.7 },
-  heroGoldLine: { position: 'absolute', left: 0, bottom: 0, height: 4, width: '42%', backgroundColor: theme.colors.gold },
-  sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { color: theme.colors.ink, fontSize: 18, fontWeight: '900' },
-  sectionSub: { color: theme.colors.muted, fontSize: 11, marginTop: 4 },
-  sectionAccent: { width: 34, height: 4, borderRadius: 4, backgroundColor: theme.colors.purple },
-  featureGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-  featureCard: { width: '48.5%', minHeight: 150, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: theme.colors.border, borderRadius: 17, padding: 13, justifyContent: 'flex-start' },
-  featureIcon: { width: 37, height: 37, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  iconGreen: { backgroundColor: theme.colors.greenSoft },
-  iconPurple: { backgroundColor: theme.colors.purpleSoft },
-  iconGold: { backgroundColor: '#FBF2DF' },
-  featureEmoji: { fontSize: 19 },
-  featureTitle: { color: theme.colors.ink, fontSize: 12, fontWeight: '900' },
-  featureDetail: { color: theme.colors.muted, fontSize: 10, lineHeight: 15, marginTop: 5, minHeight: 30 },
-  featureArrow: { color: theme.colors.purple, fontSize: 9, fontWeight: '900', marginTop: 8 },
-  regionPanel: { backgroundColor: theme.colors.purple, borderRadius: 19, padding: 17, minHeight: 156, overflow: 'hidden', flexDirection: 'row', justifyContent: 'space-between' },
-  regionCopy: { flex: 1, zIndex: 2, paddingRight: 5 },
-  regionEyebrow: { color: '#E5D5F2', fontSize: 8, fontWeight: '900', letterSpacing: 1.4 },
-  regionTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', marginTop: 8 },
-  regionBody: { color: '#EDE3F5', fontSize: 10, lineHeight: 15, marginTop: 6, maxWidth: 205 },
-  regionLink: { color: '#F5D58D', fontSize: 10, fontWeight: '900', marginTop: 11 },
-  regionGraphic: { width: 92, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 16, marginLeft: 6 },
-  regionMap: { color: '#F5D58D', fontSize: 57, lineHeight: 64 },
-  regionLabel: { color: '#FFFFFF', textAlign: 'center', fontSize: 8, lineHeight: 11, fontWeight: '900', letterSpacing: 1.2 },
-  regionRule: { position: 'absolute', left: 0, bottom: 0, height: 4, width: '35%', backgroundColor: theme.colors.gold },
-  trustNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, padding: 14, backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1, borderColor: theme.colors.border },
-  trustIcon: { width: 25, height: 25, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', borderRadius: 13, color: theme.colors.greenDark, backgroundColor: theme.colors.greenSoft, fontWeight: '900' },
+  screen: { flex: 1, backgroundColor: '#F4F6F3' },
+  content: { paddingHorizontal: 18, gap: 20 },
+  topBar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandMark: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#105B38', borderBottomWidth: 3, borderBottomColor: '#D69B2D', alignItems: 'center', justifyContent: 'center' },
+  brandMarkText: { color: '#FFFFFF', fontSize: 25, fontWeight: '900' },
+  brandName: { color: '#17251D', fontSize: 16, fontWeight: '900', letterSpacing: -0.35 },
+  brandAccent: { color: '#16784A' },
+  brandSub: { color: '#78847B', fontSize: 8, fontWeight: '800', letterSpacing: 1.65, marginTop: 4 },
+  avatarButton: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  avatarMark: { color: '#105B38', fontSize: 25, fontWeight: '800' },
+  locationRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 },
+  kicker: { color: '#8B6B31', fontSize: 9, fontWeight: '900', letterSpacing: 1.5 },
+  locationTitle: { color: '#17251D', fontSize: 22, fontWeight: '900', letterSpacing: -0.65, marginTop: 4 },
+  locationPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFFFFF', borderColor: '#E1E7E1', borderWidth: 1, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 7 },
+  pin: { color: '#6416A8', fontSize: 14, fontWeight: '900' },
+  locationText: { color: '#33443A', fontSize: 10, fontWeight: '800' },
+  searchBar: { height: 48, borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E0E7E1', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 9 },
+  searchGlyph: { color: '#16784A', fontSize: 23 },
+  searchPlaceholder: { flex: 1, color: '#89938C', fontSize: 12 },
+  searchEnd: { backgroundColor: '#EAF3ED', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 6 },
+  searchEndText: { color: '#105B38', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
+  hero: { minHeight: 302, borderRadius: 23, backgroundColor: '#105B38', overflow: 'hidden', padding: 21, justifyContent: 'flex-start' },
+  heroCopy: { zIndex: 2, maxWidth: '88%' },
+  heroLabel: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 7 },
+  goldDot: { width: 6, height: 6, borderRadius: 4, backgroundColor: '#E6B74C' },
+  heroLabelText: { color: '#F4E7C9', fontSize: 8, fontWeight: '900', letterSpacing: 1 },
+  heroEyebrow: { color: '#C7DFD0', fontSize: 9, fontWeight: '800', letterSpacing: 1.6, marginTop: 19 },
+  heroTitle: { color: '#FFFFFF', fontSize: 35, lineHeight: 39, fontWeight: '900', letterSpacing: -1.25, marginTop: 12 },
+  heroBody: { color: '#D6E8DD', fontSize: 12, lineHeight: 19, marginTop: 10, maxWidth: '82%' },
+  heroButton: { flexDirection: 'row', alignItems: 'center', gap: 13, backgroundColor: '#FFFFFF', borderRadius: 11, paddingHorizontal: 15, paddingVertical: 12, alignSelf: 'flex-start', marginTop: 17 },
+  heroButtonText: { color: '#105B38', fontSize: 11, fontWeight: '900' },
+  heroArrow: { color: '#6416A8', fontSize: 15, fontWeight: '900' },
+  heroArtwork: { position: 'absolute', right: -22, bottom: 10, width: 150, height: 150, alignItems: 'center', justifyContent: 'center' },
+  artRingOuter: { position: 'absolute', width: 146, height: 146, borderRadius: 75, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  artRingInner: { position: 'absolute', width: 112, height: 112, borderRadius: 60, borderWidth: 1, borderColor: 'rgba(230,183,76,0.55)' },
+  artTile: { width: 75, height: 75, borderRadius: 23, backgroundColor: '#F7FAF7', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
+  artBasket: { color: '#8AA9B0', fontSize: 42, lineHeight: 45, fontWeight: '800' },
+  artBars: { position: 'absolute', bottom: 17, flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
+  barOne: { width: 5, height: 7, backgroundColor: '#D69B2D', borderRadius: 2 },
+  barTwo: { width: 5, height: 11, backgroundColor: '#D69B2D', borderRadius: 2 },
+  barThree: { width: 5, height: 15, backgroundColor: '#D69B2D', borderRadius: 2 },
+  artCaption: { position: 'absolute', right: 21, bottom: 7, backgroundColor: '#E6B74C', borderRadius: 5, paddingHorizontal: 8, paddingVertical: 5, transform: [{ rotate: '-5deg' }] },
+  artCaptionText: { color: '#382B10', fontSize: 7, fontWeight: '900', letterSpacing: 0.7 },
+  heroRule: { position: 'absolute', bottom: 0, left: 0, width: '38%', height: 4, backgroundColor: '#D69B2D' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 1 },
+  sectionTitle: { color: '#17251D', fontSize: 18, fontWeight: '900', letterSpacing: -0.45 },
+  sectionSub: { color: '#7A867E', fontSize: 11, marginTop: 4 },
+  sectionAccent: { color: '#8A6AB0', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
+  statsRow: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8E2', borderRadius: 15, paddingVertical: 14, flexDirection: 'row', alignItems: 'center' },
+  statCell: { flex: 1, alignItems: 'center', gap: 4 },
+  statValue: { color: '#105B38', fontSize: 21, fontWeight: '900', letterSpacing: -0.5 },
+  statLabel: { color: '#829087', fontSize: 7, fontWeight: '900', letterSpacing: 0.75, textAlign: 'center' },
+  statDivider: { width: 1, height: 29, backgroundColor: '#E7ECE7' },
+  textLink: { color: '#6416A8', fontSize: 9, fontWeight: '900', letterSpacing: 0.3 },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
+  categoryCard: { width: '31.7%', minHeight: 104, borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1', backgroundColor: '#FFFFFF', padding: 11, justifyContent: 'space-between' },
+  categoryMark: { width: 35, height: 35, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  categoryGreen: { backgroundColor: '#E8F3EC' },
+  categoryPurple: { backgroundColor: '#F1EAF7' },
+  categoryGold: { backgroundColor: '#FBF2E2' },
+  categorySymbol: { color: '#145C3B', fontSize: 21, fontWeight: '800' },
+  categoryName: { color: '#26362C', fontSize: 10, fontWeight: '800', lineHeight: 14, marginTop: 8 },
+  categoryArrow: { color: '#6416A8', fontSize: 12, fontWeight: '900', position: 'absolute', right: 10, top: 11 },
+  loadingPanel: { minHeight: 95, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  loadingText: { color: '#7A867E', fontSize: 11 },
+  emptyPanel: { padding: 18, backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1' },
+  emptyTitle: { color: '#26362C', fontSize: 13, fontWeight: '900' },
+  emptyBody: { color: '#7A867E', fontSize: 11, lineHeight: 17, marginTop: 5 },
+  actionGrid: { gap: 9 },
+  actionCard: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E1E7E1', borderRadius: 14, padding: 11 },
+  actionMark: { width: 39, height: 39, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  actionGlyph: { color: '#145C3B', fontSize: 22, fontWeight: '800' },
+  actionCopy: { flex: 1 },
+  actionTitle: { color: '#26362C', fontSize: 12, fontWeight: '900' },
+  actionDetail: { color: '#7A867E', fontSize: 10, marginTop: 3 },
+  actionArrow: { color: '#6416A8', fontSize: 17, fontWeight: '900', paddingHorizontal: 5 },
+  insightPanel: { backgroundColor: '#54148D', borderRadius: 19, padding: 18, minHeight: 177, overflow: 'hidden' },
+  insightTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  insightEyebrow: { color: '#E7D6F2', fontSize: 8, fontWeight: '900', letterSpacing: 1.5 },
+  insightIndex: { color: '#E7D6F2', fontSize: 8, fontWeight: '800', letterSpacing: 1 },
+  insightTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', letterSpacing: -0.5, marginTop: 12, maxWidth: '78%' },
+  insightBody: { color: '#E9DDF1', fontSize: 11, lineHeight: 17, marginTop: 7, maxWidth: '78%' },
+  insightLink: { alignSelf: 'flex-start', marginTop: 12 },
+  insightLinkText: { color: '#F2D58F', fontSize: 10, fontWeight: '900' },
+  insightOrb: { position: 'absolute', right: 18, top: 48, width: 75, height: 75, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  insightOrbText: { color: '#F2D58F', fontSize: 43, fontWeight: '900' },
+  trustPanel: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, padding: 14, backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1' },
+  trustSeal: { width: 29, height: 29, borderRadius: 15, backgroundColor: '#E8F3EC', alignItems: 'center', justifyContent: 'center' },
+  trustCheck: { color: '#105B38', fontSize: 16, fontWeight: '900' },
   trustCopy: { flex: 1 },
-  trustTitle: { color: theme.colors.ink, fontSize: 11, fontWeight: '900' },
-  trustBody: { color: theme.colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
-  footer: { color: theme.colors.muted, textAlign: 'center', fontSize: 8, fontWeight: '800', letterSpacing: 0.8, marginTop: 1 },
-  bottomNav: { minHeight: 64, paddingTop: 7, paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: theme.colors.border },
+  trustTitle: { color: '#26362C', fontSize: 11, fontWeight: '900' },
+  trustBody: { color: '#7A867E', fontSize: 10, lineHeight: 15, marginTop: 4 },
+  dataMessage: { color: '#A15C21', fontSize: 10, lineHeight: 15 },
+  footer: { color: '#87938B', textAlign: 'center', fontSize: 8, fontWeight: '800', letterSpacing: 0.8, marginTop: 1 },
+  bottomNav: { minHeight: 64, paddingTop: 7, paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E1E7E1' },
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  navIcon: { color: theme.colors.muted, fontSize: 23, lineHeight: 25 },
-  navActiveIcon: { color: theme.colors.green, fontSize: 24, lineHeight: 25, fontWeight: '900' },
-  navLabel: { color: theme.colors.muted, fontSize: 8, fontWeight: '700' },
-  navActiveLabel: { color: theme.colors.green, fontSize: 8, fontWeight: '900' },
+  navIcon: { color: '#7D8981', fontSize: 23, lineHeight: 25 },
+  navActiveIcon: { color: '#16784A', fontSize: 24, lineHeight: 25, fontWeight: '900' },
+  navPlus: { color: '#6416A8', fontSize: 27, lineHeight: 25, fontWeight: '700' },
+  navLabel: { color: '#7D8981', fontSize: 8, fontWeight: '700' },
+  navActiveLabel: { color: '#16784A', fontSize: 8, fontWeight: '900' },
 });
