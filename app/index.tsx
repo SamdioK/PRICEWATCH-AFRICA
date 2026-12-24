@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ImageBackground, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
@@ -7,6 +7,18 @@ import { supabase } from '@/lib/supabase';
 
 type Category = { id: string; name: string; slug: string; description: string | null };
 type HomeStats = { products: number; markets: number; observations: number };
+
+const categoryPhotos: Record<string, string> = {
+  'food-staples': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=640&auto=format&fit=crop',
+  'grains-cereals': 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=640&auto=format&fit=crop',
+  'cooking-oils-fats': 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=640&auto=format&fit=crop',
+  'protein-animal-products': 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=640&auto=format&fit=crop',
+  'fruits-vegetables': 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=640&auto=format&fit=crop',
+  'household-essentials': 'https://images.unsplash.com/photo-1583947581924-860bda6a26df?w=640&auto=format&fit=crop',
+  'fuel-energy': 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=640&auto=format&fit=crop',
+  'personal-care': 'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=640&auto=format&fit=crop',
+  'building-materials': 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=640&auto=format&fit=crop',
+};
 
 const categoryMarks: Record<string, string> = {
   'food-staples': '◈',
@@ -22,6 +34,7 @@ const categoryMarks: Record<string, string> = {
 
 const actions = [
   { mark: '⌕', title: 'Compare prices', detail: 'Search goods and markets', route: '/search', tone: 'green' },
+  { mark: '▣', title: 'Order services', detail: 'Find local shops and request delivery', route: '/order-services', tone: 'purple' },
   { mark: '＋', title: 'Report a price', detail: 'Contribute a market observation', route: '/report', tone: 'gold' },
   { mark: '↗', title: 'Price trends', detail: 'Understand market movements', route: '/trends', tone: 'purple' },
   { mark: '◉', title: 'How verification works', detail: 'See how evidence is reviewed', route: '/verification', tone: 'green' },
@@ -97,7 +110,7 @@ export default function HomeScreen() {
         <View style={styles.locationRow}>
           <View>
             <Text style={styles.kicker}>BENUE STATE PILOT</Text>
-            <Text style={styles.locationTitle}>The market, made clearer.</Text>
+            <Text style={styles.locationTitle}>The market, made clearer</Text>
           </View>
           <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>Benue, NG</Text></View>
         </View>
@@ -149,9 +162,9 @@ export default function HomeScreen() {
           <View style={styles.categoryGrid}>
             {categories.map((category, index) => (
               <Pressable key={category.id} accessibilityRole="button" onPress={() => open('/search')} style={styles.categoryCard}>
-                <View style={[styles.categoryMark, index % 3 === 1 ? styles.categoryPurple : index % 3 === 2 ? styles.categoryGold : styles.categoryGreen]}>
-                  <Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text>
-                </View>
+                <ImageBackground source={{ uri: categoryPhotos[category.slug] }} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
+                  <View style={styles.categoryPhotoBadge}><Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text></View>
+                </ImageBackground>
                 <Text style={styles.categoryName} numberOfLines={2}>{category.name}</Text>
                 <Text style={styles.categoryArrow}>↗</Text>
               </Pressable>
@@ -160,6 +173,11 @@ export default function HomeScreen() {
         ) : (
           <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>Catalogue is being prepared</Text><Text style={styles.emptyBody}>Product categories will appear here as soon as the catalogue is available.</Text></View>
         )}
+
+        <Pressable accessibilityRole="button" onPress={() => open('/order-services')} style={styles.orderServicesBanner}>
+          <View style={styles.orderServicesIcon}><Text style={styles.orderServicesGlyph}>▣</Text></View>
+          <View style={styles.orderServicesCopy}><Text style={styles.orderServicesTitle}>Order Services</Text><Text style={styles.orderServicesText}>Locate shops, explore clothing and technology services, find bookshops and request delivery to your door.</Text><Text style={styles.orderServicesLink}>EXPLORE SHOPS & SERVICES  →</Text></View>
+        </Pressable>
 
         <View style={styles.sectionHeader}>
           <View><Text style={styles.sectionTitle}>Your tools</Text><Text style={styles.sectionSub}>Everything you need to participate</Text></View>
@@ -258,14 +276,24 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, height: 29, backgroundColor: '#E7ECE7' },
   textLink: { color: '#6416A8', fontSize: 9, fontWeight: '900', letterSpacing: 0.3 },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
-  categoryCard: { width: '31.7%', minHeight: 104, borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1', backgroundColor: '#FFFFFF', padding: 11, justifyContent: 'space-between' },
+  categoryCard: { width: '31.7%', minHeight: 126, borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1', backgroundColor: '#FFFFFF', padding: 5, justifyContent: 'flex-start', overflow: 'hidden' },
+  categoryPhoto: { width: '100%', height: 78, borderRadius: 11, overflow: 'hidden', justifyContent: 'flex-start', backgroundColor: '#E8EEE9' },
+  categoryPhotoImage: { borderRadius: 11 },
+  categoryPhotoBadge: { margin: 6, width: 28, height: 28, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
   categoryMark: { width: 35, height: 35, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   categoryGreen: { backgroundColor: '#E8F3EC' },
   categoryPurple: { backgroundColor: '#F1EAF7' },
   categoryGold: { backgroundColor: '#FBF2E2' },
   categorySymbol: { color: '#145C3B', fontSize: 21, fontWeight: '800' },
-  categoryName: { color: '#26362C', fontSize: 10, fontWeight: '800', lineHeight: 14, marginTop: 8 },
+  categoryName: { color: '#26362C', fontSize: 10, fontWeight: '800', lineHeight: 14, marginTop: 7, paddingHorizontal: 5 },
   categoryArrow: { color: '#6416A8', fontSize: 12, fontWeight: '900', position: 'absolute', right: 10, top: 11 },
+  orderServicesBanner: { flexDirection: 'row', gap: 12, padding: 15, borderRadius: 17, backgroundColor: '#F1E8FA', borderWidth: 1, borderColor: '#E0D0EF' },
+  orderServicesIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: '#6416A8', alignItems: 'center', justifyContent: 'center' },
+  orderServicesGlyph: { color: '#FFFFFF', fontSize: 25, fontWeight: '900' },
+  orderServicesCopy: { flex: 1 },
+  orderServicesTitle: { color: '#32104F', fontSize: 15, fontWeight: '900' },
+  orderServicesText: { color: '#62516F', fontSize: 10, lineHeight: 15, marginTop: 4 },
+  orderServicesLink: { color: '#6416A8', fontSize: 9, fontWeight: '900', letterSpacing: 0.45, marginTop: 9 },
   loadingPanel: { minHeight: 95, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', gap: 8 },
   loadingText: { color: '#7A867E', fontSize: 11 },
   emptyPanel: { padding: 18, backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1' },
