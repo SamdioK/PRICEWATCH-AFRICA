@@ -22,6 +22,10 @@ An Android-first market-price intelligence platform for comparing market prices,
 - Auth sessions are persisted using Expo SecureStore, not a local database.
 - Supabase creates a profile and assigns the default `consumer` role when a new account is registered.
 - Market search reads current published observations from `price_observations`, including product variant, market, location, source type, observation date and verification status.
+- The national geography directory includes all 36 states, the Federal Capital Territory and 774 local government / area council records. State and LGA selectors are database-driven.
+- The account profile includes a Supabase-backed profession selector.
+- Browse categories use representative product photography; catalogue growth is database-driven and does not fabricate products or prices.
+- Order Services provides verified local shop and professional listings, order requests, delivery details and delivery-job records. Provider profiles and listings remain hidden until PRICEWATCH AFRICA verifies and activates them.
 - Price reporting requires a signed-in user, an existing product variant and an active market. Reports are written to `price_reports` with `pending` status and are not displayed as published prices until approved.
 - Optional report photographs are uploaded to the private `price-report-evidence` Supabase Storage bucket. Storage access is scoped to the authenticated user's own folder.
 - The report form does not create sample products, markets or prices. If catalogue or market setup is incomplete, submission remains unavailable.
@@ -59,7 +63,15 @@ The EAS `preview` profile creates an installable internal-distribution APK. The 
 
 A successful cloud build is not release certification. Test safe-area layout, authentication, market search, photo permissions, report submission, and Supabase RLS on a physical Android device before distributing the app.
 
-The first operational pilot is Benue State, Nigeria. The database geography model supports expansion across Nigeria and other African countries.
+The first operational pilot is Benue State, Nigeria. The national directory is preloaded for all 36 states and the FCT, with 774 local government / area council entries. This is administrative coverage only; it does not mean that every town, market, shop, service provider or delivery route is operational yet. Expand market, settlement and merchant coverage through verified submissions.
+
+## Order Services
+- Customers can discover approved shops and professional service listings by category and location.
+- Supported service categories include clothing and fashion, tailoring and garment making, technology and digital services, phones and computer repairs, books and educational materials, printing, professional services, home repairs, food and catering, transport, agriculture and more.
+- Orders are created through the `place_service_order` database function. It records the order, item snapshot and a delivery job together.
+- Delivery fees and payment instructions are confirmed by operations before dispatch. The current order request workflow does not claim that a delivery has been assigned or completed.
+- Provider registration is subject to review. Providers cannot self-verify or publish listings by changing client-side flags.
+- No demo shops, fabricated product prices or fake reviews are seeded.
 
 
 ## Over-the-air updates
