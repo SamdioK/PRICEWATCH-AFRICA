@@ -69,3 +69,8 @@ The first operational pilot is Benue State, Nigeria. The database geography mode
 - Native Android changes, native dependency changes, permission changes and runtime-version changes still require a new APK.
 - GitHub Actions publishes updates from pushes to `main`. Add an Expo access token as the GitHub Actions repository secret named `EXPO_TOKEN` before relying on automatic publishing.
 - After enabling this setup, create and install one fresh preview APK so the installed app contains the Expo Updates native runtime and is subscribed to the preview channel.
+
+
+## Account profile and device security
+
+The Android account dashboard supports profile photo capture or gallery upload to the private user-owned path in the `profile-photos` Supabase Storage bucket, editable profile details, and on-device fingerprint or facial authentication where the device supports and has enrolled the relevant biometric. Biometric preferences are stored in `public.user_profiles`; biometric templates remain on the Android device and are never uploaded. The native biometric integration requires a fresh Android preview build (app version 0.1.4, version code 5); an OTA update alone cannot add native modules.
