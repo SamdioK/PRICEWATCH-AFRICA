@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ImageBackground, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ImageBackground, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 
 type Category = { id: string; name: string; slug: string; description: string | null };
 type HomeStats = { products: number; markets: number; observations: number };
+type GeoOption = { id: string; name: string };
 
 const categoryPhotos: Record<string, string> = {
   'food-staples': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=640&auto=format&fit=crop',
@@ -48,6 +49,11 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
+  const [states, setStates] = useState<GeoOption[]>([]);
+  const [lgas, setLgas] = useState<GeoOption[]>([]);
+  const [selectedState, setSelectedState] = useState<string | null>(null);
+  const [selectedLga, setSelectedLga] = useState<string | null>(null);
+  const [locationPicker, setLocationPicker] = useState<'state' | 'lga' | null>(null);
 
   const loadDashboard = useCallback(async (refresh = false) => {
     if (!supabase) {
@@ -58,17 +64,21 @@ export default function HomeScreen() {
     }
     if (refresh) setRefreshing(true);
     try {
-      const [categoryResult, productResult, marketResult, observationResult] = await Promise.all([
+      const [categoryResult, productResult, marketResult, observationResult, stateResult] = await Promise.all([
         supabase.from('product_categories').select('id,name,slug,description').eq('is_active', true).order('sort_order'),
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
         supabase.from('markets').select('id', { count: 'exact', head: true }).eq('is_active', true),
         supabase.from('price_observations').select('id', { count: 'exact', head: true }).eq('is_current', true),
+        supabase.from('states').select('id,name').eq('is_active', true).order('name'),
       ]);
       if (categoryResult.error) throw categoryResult.error;
       if (productResult.error) throw productResult.error;
       if (marketResult.error) throw marketResult.error;
       if (observationResult.error) throw observationResult.error;
+      if (stateResult.error) throw stateResult.error;
       setCategories(categoryResult.data ?? []);
+      setStates(stateResult.data ?? []);
+      setSelectedState(previous => previous || stateResult.data?.find(item => item.name === 'Benue')?.id || null);
       setStats({
         products: productResult.count ?? 0,
         markets: marketResult.count ?? 0,
@@ -84,6 +94,37 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+
+  useEffect(() => {
+    if (!supabase || !selectedState) { setLgas([]); return; }
+    let active = true;
+    void supabase.from('local_governments').select('id,name').eq('state_id', selectedState).eq('is_active', true).order('name')
+      .then(({ data }) => { if (active) setLgas(data ?? []); });
+    return () => { active = false; };
+  }, [selectedState]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void (async () => {
+      const { data: { user } } = await supabase!.auth.getUser();
+      if (!user || !active) return;
+      const { data } = await supabase!.from('user_profiles').select('preferred_state_id,preferred_local_government_id').eq('user_id', user.id).maybeSingle();
+      if (active && data?.preferred_state_id) {
+        setSelectedState(data.preferred_state_id);
+        setSelectedLga(data.preferred_local_government_id);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const saveLocation = async (stateId: string | null, lgaId: string | null) => {
+    if (!supabase) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error } = await supabase.from('user_profiles').update({ preferred_state_id: stateId, preferred_local_government_id: lgaId }).eq('user_id', user.id);
+    if (error) setDataMessage('Your location could not be saved to your account.');
+  };
 
   const open = (route: string) => router.push(route as never);
 
@@ -109,10 +150,10 @@ export default function HomeScreen() {
 
         <View style={styles.locationRow}>
           <View>
-            <Text style={styles.kicker}>BENUE STATE PILOT</Text>
+            <Text style={styles.kicker}>NIGERIA MARKET DIRECTORY</Text>
             <Text style={styles.locationTitle}>The market, made clearer</Text>
           </View>
-          <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>Benue, NG</Text></View>
+          <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>{states.find(item => item.id === selectedState)?.name || 'Nigeria'}</Text></View>
         </View>
 
         <Pressable accessibilityRole="button" onPress={() => open('/search')} style={styles.searchBar}>
@@ -120,6 +161,11 @@ export default function HomeScreen() {
           <Text style={styles.searchPlaceholder}>What are you looking to buy?</Text>
           <View style={styles.searchEnd}><Text style={styles.searchEndText}>SEARCH</Text></View>
         </Pressable>
+
+        <View style={styles.locationFilters}>
+          <Pressable onPress={() => setLocationPicker('state')} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>STATE / FCT</Text><Text style={styles.locationSelectValue}>{states.find(item => item.id === selectedState)?.name || 'Choose state'}  ⌄</Text></Pressable>
+          <Pressable onPress={() => selectedState ? setLocationPicker('lga') : setLocationPicker('state')} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>LOCAL GOVERNMENT</Text><Text style={styles.locationSelectValue}>{lgas.find(item => item.id === selectedLga)?.name || 'Choose LGA'}  ⌄</Text></Pressable>
+        </View>
 
         <View style={styles.hero}>
           <View style={styles.heroCopy}>
@@ -193,11 +239,11 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.insightPanel}>
-          <View style={styles.insightTop}><Text style={styles.insightEyebrow}>THE BENUE PILOT</Text><Text style={styles.insightIndex}>NIGERIA · 01</Text></View>
-          <Text style={styles.insightTitle}>Local markets. Shared understanding.</Text>
-          <Text style={styles.insightBody}>We are building a dependable picture of essential-goods prices, starting with communities across Benue State.</Text>
+          <View style={styles.insightTop}><Text style={styles.insightEyebrow}>NIGERIA MARKET NETWORK</Text><Text style={styles.insightIndex}>NIGERIA · 01</Text></View>
+          <Text style={styles.insightTitle}>Local markets, shared understanding</Text>
+          <Text style={styles.insightBody}>We are building a dependable picture of essential-goods prices, connecting communities, shops and market participants across Nigeria.</Text>
           <Pressable onPress={() => open('/search')} style={styles.insightLink}><Text style={styles.insightLinkText}>Explore the market directory  →</Text></Pressable>
-          <View style={styles.insightOrb}><Text style={styles.insightOrbText}>B</Text></View>
+          <View style={styles.insightOrb}><Text style={styles.insightOrbText}>N</Text></View>
         </View>
 
         <View style={styles.trustPanel}>
@@ -207,6 +253,10 @@ export default function HomeScreen() {
         {!!dataMessage && <Text style={styles.dataMessage}>{dataMessage}</Text>}
         <Pressable accessibilityRole="link" onPress={() => open('/developers')} style={styles.footerLink}><Text style={styles.footer}>DEVELOPMENT TEAM  ·  PRICEWATCH AFRICA</Text></Pressable>
       </ScrollView>
+
+      <Modal visible={!!locationPicker} transparent animationType="slide" onRequestClose={() => setLocationPicker(null)}>
+        <View style={styles.locationModalShade}><View style={styles.locationModal}><View style={styles.locationModalHead}><Text style={styles.sectionTitle}>{locationPicker === 'state' ? 'Choose a state or FCT' : 'Choose a local government'}</Text><Pressable onPress={() => setLocationPicker(null)}><Text style={styles.locationModalClose}>✕</Text></Pressable></View><ScrollView style={{ maxHeight: 430 }}>{(locationPicker === 'state' ? states : lgas).map(item => <Pressable key={item.id} style={styles.locationOption} onPress={() => { if (locationPicker === 'state') { setSelectedState(item.id); setSelectedLga(null); void saveLocation(item.id, null); } else { setSelectedLga(item.id); void saveLocation(selectedState, item.id); } setLocationPicker(null); }}><Text style={styles.locationOptionText}>{item.name}</Text><Text style={styles.locationModalClose}>›</Text></Pressable>)}</ScrollView></View></View>
+      </Modal>
 
       <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
         <View style={styles.navItem}><Text style={styles.navActiveIcon}>⌂</Text><Text style={styles.navActiveLabel}>Home</Text></View>
@@ -242,6 +292,16 @@ const styles = StyleSheet.create({
   searchPlaceholder: { flex: 1, color: '#89938C', fontSize: 12 },
   searchEnd: { backgroundColor: '#EAF3ED', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 6 },
   searchEndText: { color: '#105B38', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
+  locationFilters: { flexDirection: 'row', gap: 8 },
+  locationSelect: { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E0E7E1', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9 },
+  locationSelectLabel: { color: '#849087', fontSize: 7, fontWeight: '900', letterSpacing: 0.7 },
+  locationSelectValue: { color: '#26362C', fontSize: 10, fontWeight: '800', marginTop: 4 },
+  locationModalShade: { flex: 1, backgroundColor: 'rgba(10,20,14,0.55)', justifyContent: 'flex-end' },
+  locationModal: { backgroundColor: '#F8FAF8', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18 },
+  locationModalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10 },
+  locationModalClose: { color: '#6416A8', fontSize: 19, fontWeight: '900' },
+  locationOption: { paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#E5EBE5', flexDirection: 'row', justifyContent: 'space-between' },
+  locationOptionText: { color: '#26362C', fontSize: 12, fontWeight: '700' },
   hero: { minHeight: 302, borderRadius: 23, backgroundColor: '#105B38', overflow: 'hidden', padding: 21, justifyContent: 'flex-start' },
   heroCopy: { zIndex: 2, maxWidth: '88%' },
   heroLabel: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 7 },
