@@ -28,8 +28,8 @@ jobs:
 
       - name: Verify Expo native modules are installed at the project root
         run: |
-          npm ls expo-asset expo-constants expo-file-system expo-font expo-keep-awake
-          node -e "for (const name of ['expo-asset','expo-constants','expo-file-system','expo-font','expo-keep-awake']) { const resolved = require.resolve(name + '/package.json'); if (!resolved.includes('/node_modules/' + name + '/')) throw new Error(name + ' is not installed at the project root: ' + resolved); console.log(name + ': ' + resolved); }"
+          npm ls expo-asset expo-constants expo-file-system expo-font expo-keep-awake expo-local-authentication
+          node -e "for (const name of ['expo-asset','expo-constants','expo-file-system','expo-font','expo-keep-awake','expo-local-authentication']) { const resolved = require.resolve(name + '/package.json'); if (!resolved.includes('/node_modules/' + name + '/')) throw new Error(name + ' is not installed at the project root: ' + resolved); console.log(name + ': ' + resolved); }"
 
       - name: Check Expo configuration
         run: npx expo config --type public
