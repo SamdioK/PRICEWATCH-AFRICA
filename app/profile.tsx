@@ -117,7 +117,7 @@ export default function ProfileScreen(){
   <Pressable onPress={()=>void retryBiometric()} style={s.primaryButton}><Text style={s.primaryText}>Verify and continue</Text></Pressable>
   <Pressable onPress={async()=>{await supabase?.auth.signOut();setUser(null);setProfile(null);}}><Text style={s.lockSignOut}>Sign out</Text></Pressable>
  </View>;
- if(!isSupabaseConfigured)return <View style={s.page}><Text style={s.pageTitle}>My Account</Text><View style={s.emptyCard}><Text style={s.cardTitle}>Connection not configured</Text><Text style={s.muted}>Account services are temporarily unavailable.</Text></View></View>;
+ if(!isSupabaseConfigured)return <View style={s.screen}><Text style={s.pageTitle}>My Account</Text><View style={s.emptyCard}><Text style={s.cardTitle}>Connection not configured</Text><Text style={s.muted}>Account services are temporarily unavailable.</Text></View></View>;
 
  return <View style={s.screen}>
   <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
