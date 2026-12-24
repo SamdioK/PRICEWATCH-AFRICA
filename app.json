@@ -10,7 +10,20 @@
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
-      "expo-image-picker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PRICEWATCH AFRICA needs access to your photos so you can add a profile picture.",
+          "cameraPermission": "PRICEWATCH AFRICA uses your camera so you can take a profile picture.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow PRICEWATCH AFRICA to use Face ID for secure account access."
+        }
+      ],
       "expo-updates"
     ],
     "android": {
