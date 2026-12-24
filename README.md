@@ -68,7 +68,7 @@ The first operational pilot is Benue State, Nigeria. The national directory is p
 ## Order Services
 - Customers can discover approved shops and professional service listings by category and location.
 - Supported service categories include clothing and fashion, tailoring and garment making, technology and digital services, phones and computer repairs, books and educational materials, printing, professional services, home repairs, food and catering, transport, agriculture and more.
-- Orders are created through the `place_service_order` database function. It records the order, item snapshot and a delivery job together.
+- Fixed-price orders are created through the transactional `place_service_order` database function. It records the order, item snapshot and delivery job together. Quote-based services use a separate `service_enquiries` workflow and are not represented as zero-value orders.
 - Delivery fees and payment instructions are confirmed by operations before dispatch. The current order request workflow does not claim that a delivery has been assigned or completed.
 - Provider registration is subject to review. Providers cannot self-verify or publish listings by changing client-side flags.
 - No demo shops, fabricated product prices or fake reviews are seeded.
