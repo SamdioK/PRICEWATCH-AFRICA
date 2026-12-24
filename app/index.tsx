@@ -207,7 +207,7 @@ export default function HomeScreen() {
         ) : categories.length > 0 ? (
           <View style={styles.categoryGrid}>
             {categories.map((category, index) => (
-              <Pressable key={category.id} accessibilityRole="button" onPress={() => open('/search')} style={styles.categoryCard}>
+              <Pressable key={category.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/search', params: { category: category.slug } } as never)} style={styles.categoryCard}>
                 <ImageBackground source={{ uri: categoryPhotos[category.slug] }} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
                   <View style={styles.categoryPhotoBadge}><Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text></View>
                 </ImageBackground>
