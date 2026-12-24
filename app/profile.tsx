@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {ActivityIndicator,Alert,Image,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {ActivityIndicator,Alert,Image,Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useRouter} from 'expo-router';
 import {StatusBar} from 'expo-status-bar';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -9,7 +9,8 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import {theme} from '@/constants/theme';
 import {isSupabaseConfigured,supabase} from '@/lib/supabase';
 
-type ProfileData={display_name:string|null;phone_e164:string|null;avatar_path:string|null;biometric_fingerprint_enabled:boolean;biometric_face_enabled:boolean;created_at:string};
+type ProfileData={display_name:string|null;phone_e164:string|null;avatar_path:string|null;biometric_fingerprint_enabled:boolean;biometric_face_enabled:boolean;created_at:string;profession_id:string|null};
+type Profession={id:string;name:string};
 const BUCKET='profile-photos';
 
 export default function ProfileScreen(){
@@ -22,6 +23,8 @@ export default function ProfileScreen(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [canInvite,setCanInvite]=useState(false);
+ const [professions,setProfessions]=useState<Profession[]>([]);
+ const [professionPickerOpen,setProfessionPickerOpen]=useState(false);
  const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);
  const [biometricVerified,setBiometricVerified]=useState(false);
 
@@ -32,10 +35,12 @@ export default function ProfileScreen(){
   if(authError){setError(authError.message);setUser(null);setLoading(false);return;}
   setUser(current);
   if(!current){setProfile(null);setLoading(false);return;}
-  const [{data:row,error:profileError},{data:roles}] = await Promise.all([
-   supabase.from('user_profiles').select('display_name,phone_e164,avatar_path,biometric_fingerprint_enabled,biometric_face_enabled,created_at').eq('user_id',current.id).maybeSingle(),
-   supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin'])
+  const [{data:row,error:profileError},{data:roles},{data:professionRows}] = await Promise.all([
+   supabase.from('user_profiles').select('display_name,phone_e164,avatar_path,biometric_fingerprint_enabled,biometric_face_enabled,created_at,profession_id').eq('user_id',current.id).maybeSingle(),
+   supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin']),
+   supabase.from('professions').select('id,name').eq('is_active',true).order('sort_order')
   ]);
+  setProfessions(professionRows??[]);
   if(profileError)setError(profileError.message);
   setProfile(row as ProfileData|null);
   setCanInvite(Boolean(roles?.length));
@@ -45,6 +50,17 @@ export default function ProfileScreen(){
  },[]);
 
  useEffect(()=>{void load();void LocalAuthentication.supportedAuthenticationTypesAsync().then(setBiometricTypes).catch(()=>setBiometricTypes([]));},[load]);
+
+ async function saveProfession(id:string|null){
+  if(!supabase||!user)return;
+  setBusy(true);setError('');
+  const {error:updateError}=await supabase.from('user_profiles').update({profession_id:id}).eq('user_id',user.id);
+  setBusy(false);
+  if(updateError){setError(updateError.message);return;}
+  setProfile(old=>old?{...old,profession_id:id}:old);
+  setProfessionPickerOpen(false);
+  Alert.alert('Profession updated','Your profession has been saved to your PRICEWATCH profile.');
+ }
 
  async function signOut(){
   if(!supabase)return;
@@ -153,6 +169,12 @@ export default function ProfileScreen(){
     <View style={s.authBadge}><Ionicons name="shield-checkmark" size={18} color="#087C3B"/><Text style={s.authText}>Authenticated</Text></View>
    </View>:<View style={s.emptyCard}><Text style={s.cardTitle}>Welcome to PRICEWATCH</Text><Text style={s.muted}>Sign in to manage your profile and account security.</Text><Pressable onPress={()=>router.push('/auth')} style={s.primaryButton}><Text style={s.primaryText}>Sign in or create account</Text></Pressable></View>}
 
+   {user&&<Pressable onPress={()=>setProfessionPickerOpen(true)} style={s.professionCard}>
+    <Ionicons name="briefcase-outline" size={23} color={theme.colors.purple}/>
+    <View style={{flex:1}}><Text style={s.professionLabel}>Your profession</Text><Text style={s.professionValue}>{professions.find(p=>p.id===profile?.profession_id)?.name||'Select your profession'}</Text></View>
+    <Ionicons name="chevron-down" size={20} color={theme.colors.purple}/>
+   </Pressable>}
+
    {user&&<View style={s.bioCard}>
     <View style={s.bioShield}><Ionicons name="shield-checkmark" size={35} color="#fff"/></View>
     <View style={s.bioIntro}><Text style={s.bioTitle}>Biometric Security</Text><Text style={s.bioSub}>Use your face or fingerprint for quick and secure verification.</Text></View>
@@ -197,6 +219,12 @@ export default function ProfileScreen(){
    {busy&&<View style={s.busy}><ActivityIndicator color={theme.colors.green}/><Text style={s.muted}>Saving securely…</Text></View>}
    <Pressable onPress={()=>router.push('/developers')} style={s.teamLink}><Text style={s.teamText}>Meet the development team  ↗</Text></Pressable>
   </ScrollView>
+  <Modal visible={professionPickerOpen} transparent animationType="slide" onRequestClose={()=>setProfessionPickerOpen(false)}>
+   <View style={s.professionShade}><View style={s.professionModal}><View style={s.professionModalHead}><Text style={s.lowerTitle}>Choose your profession</Text><Pressable onPress={()=>setProfessionPickerOpen(false)}><Ionicons name="close" size={24} color={theme.colors.purple}/></Pressable></View><ScrollView style={{maxHeight:430}}>
+    <Pressable onPress={()=>void saveProfession(null)} style={s.professionOption}><Text style={s.professionOptionText}>Not specified</Text></Pressable>
+    {professions.map(item=><Pressable key={item.id} onPress={()=>void saveProfession(item.id)} style={s.professionOption}><Text style={s.professionOptionText}>{item.name}</Text>{profile?.profession_id===item.id&&<Ionicons name="checkmark-circle" size={19} color={theme.colors.green}/>}</Pressable>)}
+   </ScrollView></View></View>
+  </Modal>
   <View style={[s.bottomNav,{paddingBottom:Math.max(insets.bottom,8)+9}]}>
    <NavItem icon="home-outline" label="Home" onPress={()=>router.push('/')}/>
    <NavItem icon="storefront-outline" label="Markets" onPress={()=>router.push('/search')}/>
@@ -235,6 +263,9 @@ const s=StyleSheet.create({
  intro:{paddingHorizontal:20,paddingTop:17,paddingBottom:15,flexDirection:'row',alignItems:'center',gap:13},
  pageTitle:{fontSize:25,fontWeight:'900',color:'#10251A',letterSpacing:-.5},
  introCopy:{fontSize:11,color:'#31483B',marginTop:2},
+ professionCard:{marginHorizontal:15,marginTop:10,backgroundColor:'#fff',borderWidth:1,borderColor:'#E3E8E3',borderRadius:15,padding:14,flexDirection:'row',alignItems:'center',gap:12},
+ professionLabel:{fontSize:9,fontWeight:'900',letterSpacing:.7,color:'#87938B'},professionValue:{fontSize:12,fontWeight:'800',color:'#17251D',marginTop:3},
+ professionShade:{flex:1,backgroundColor:'rgba(10,20,14,.55)',justifyContent:'flex-end'},professionModal:{backgroundColor:'#F8FAF8',borderTopLeftRadius:22,borderTopRightRadius:22,padding:18},professionModalHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingBottom:12},professionOption:{minHeight:48,borderBottomWidth:1,borderBottomColor:'#E3E9E3',flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12},professionOptionText:{fontSize:13,fontWeight:'700',color:'#26362C'},
  profileCard:{marginHorizontal:15,backgroundColor:'#6416A8',borderRadius:22,padding:16,flexDirection:'row',alignItems:'center',gap:12,overflow:'hidden',minHeight:190},
  avatarWrap:{width:112,height:112,borderRadius:58,borderWidth:4,borderColor:'#fff',padding:3,position:'relative'},
  avatar:{width:'100%',height:'100%',borderRadius:55,backgroundColor:'#E9E9E9'},
