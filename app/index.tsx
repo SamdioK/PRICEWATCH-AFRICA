@@ -150,7 +150,7 @@ export default function HomeScreen() {
             {categories.map((category, index) => (
               <Pressable key={category.id} accessibilityRole="button" onPress={() => open('/search')} style={styles.categoryCard}>
                 <View style={[styles.categoryMark, index % 3 === 1 ? styles.categoryPurple : index % 3 === 2 ? styles.categoryGold : styles.categoryGreen]}>
-                  <Text style={styles.categorySymbol}>{categoryMarks[category.name.toLowerCase().replace(/\s+/g, '-')] ?? '◈'}</Text>
+                  <Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text>
                 </View>
                 <Text style={styles.categoryName} numberOfLines={2}>{category.name}</Text>
                 <Text style={styles.categoryArrow}>↗</Text>
