@@ -1,11 +1,12 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// Set each photoUrl to that member's Supabase Storage image URL when portraits are uploaded.
 const team = [
-  { name: 'Comr. Saint Hyande Dio Samuel', initials: 'HS' },
-  { name: 'Miss. Iornenge Senater Keturah', initials: 'IK' },
-  { name: 'Ortserga Igbadoo Godwin', initials: 'OG' },
+  { id: 'saint-hyande-dio-samuel', name: 'Comr. Saint Hyande Dio Samuel', initials: 'HS', photoUrl: null as string | null },
+  { id: 'iornenge-senater-keturah', name: 'Miss. Iornenge Senater Keturah', initials: 'IK', photoUrl: null as string | null },
+  { id: 'ortserga-igbadoo-godwin', name: 'Ortserga Igbadoo Godwin', initials: 'OG', photoUrl: null as string | null },
 ];
 
 export default function DevelopersScreen() {
@@ -39,11 +40,21 @@ export default function DevelopersScreen() {
           <View style={styles.panelRule} />
         </View>
         {team.map((member, index) => (
-          <View key={member.name} style={[styles.member, index > 0 && styles.memberBorder]}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{member.initials}</Text></View>
+          <View key={member.id} style={[styles.member, index > 0 && styles.memberBorder]}>
+            <View style={styles.portraitFrame}>
+              {member.photoUrl ? (
+                <Image source={{ uri: member.photoUrl }} style={styles.portraitImage} accessibilityLabel={`${member.name} portrait`} />
+              ) : (
+                <View style={styles.portraitPlaceholder}>
+                  <Text style={styles.avatarText}>{member.initials}</Text>
+                  <Text style={styles.photoPending}>PHOTO</Text>
+                </View>
+              )}
+            </View>
             <View style={styles.memberCopy}>
               <Text style={styles.memberName}>{member.name}</Text>
               <Text style={styles.memberRole}>Development team</Text>
+              <Text style={styles.photoHint}>{member.photoUrl ? 'Portrait' : 'Portrait to be added'}</Text>
             </View>
             <Text style={styles.memberIndex}>0{index + 1}</Text>
           </View>
@@ -84,8 +95,12 @@ const styles = StyleSheet.create({
   panelRule: { flex: 1, height: 1, backgroundColor: '#ECE7F1' },
   member: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   memberBorder: { borderTopWidth: 1, borderTopColor: '#EDF0ED' },
-  avatar: { width: 43, height: 43, borderRadius: 15, backgroundColor: '#E8F3EC', borderWidth: 1, borderColor: '#D8E8DC', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#105B38', fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
+  portraitFrame: { width: 62, height: 68, borderRadius: 13, overflow: 'hidden', borderWidth: 1, borderColor: '#D8E8DC', backgroundColor: '#E8F3EC' },
+  portraitImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  portraitPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  avatarText: { color: '#105B38', fontSize: 15, fontWeight: '900', letterSpacing: 0.5 },
+  photoPending: { color: '#789083', fontSize: 7, fontWeight: '900', letterSpacing: 0.8 },
+  photoHint: { color: '#A18A60', fontSize: 9, fontWeight: '700' },
   memberCopy: { flex: 1, gap: 4 },
   memberName: { color: '#1D2B22', fontSize: 13, lineHeight: 18, fontWeight: '800' },
   memberRole: { color: '#849087', fontSize: 10, fontWeight: '600' },
