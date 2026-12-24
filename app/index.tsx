@@ -187,7 +187,7 @@ export default function HomeScreen() {
           <View style={styles.trustCopy}><Text style={styles.trustTitle}>Evidence before estimates</Text><Text style={styles.trustBody}>Every published price must carry a product specification, market, observation date and verification status.</Text></View>
         </View>
         {!!dataMessage && <Text style={styles.dataMessage}>{dataMessage}</Text>}
-        <Text style={styles.footer}>PRICEWATCH AFRICA  ·  KNOW THE PRICE BEFORE YOU BUY</Text>
+        <Pressable accessibilityRole="link" onPress={() => open('/developers')} style={styles.footerLink}><Text style={styles.footer}>DEVELOPMENT TEAM  ·  PRICEWATCH AFRICA</Text></Pressable>
       </ScrollView>
 
       <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
@@ -296,6 +296,7 @@ const styles = StyleSheet.create({
   trustTitle: { color: '#26362C', fontSize: 11, fontWeight: '900' },
   trustBody: { color: '#7A867E', fontSize: 10, lineHeight: 15, marginTop: 4 },
   dataMessage: { color: '#A15C21', fontSize: 10, lineHeight: 15 },
+  footerLink: { alignSelf: 'center', paddingVertical: 8 },
   footer: { color: '#87938B', textAlign: 'center', fontSize: 8, fontWeight: '800', letterSpacing: 0.8, marginTop: 1 },
   bottomNav: { minHeight: 64, paddingTop: 7, paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E1E7E1' },
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
