@@ -155,7 +155,7 @@ export default function HomeScreen() {
         <View style={styles.locationRow}>
           <View>
             <Text style={styles.kicker}>NIGERIA MARKET DIRECTORY</Text>
-            <Text style={styles.locationTitle}>The market, made clearer</Text>
+            <Text style={styles.locationTitle}>The market made clearer</Text>
           </View>
           <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>{states.find(item => item.id === selectedState)?.name || 'Nigeria'}</Text></View>
         </View>
