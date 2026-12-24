@@ -10,7 +10,8 @@
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
-      "expo-image-picker"
+      "expo-image-picker",
+      "expo-updates"
     ],
     "android": {
       "package": "com.pricewatchafrica.mobile",
@@ -28,6 +29,15 @@
         "projectId": "85524326-8b82-4818-9276-93e3bf71c1bb"
       }
     },
-    "icon": "./assets/pricewatch-icon.png"
+    "icon": "./assets/pricewatch-icon.png",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/85524326-8b82-4818-9276-93e3bf71c1bb",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
