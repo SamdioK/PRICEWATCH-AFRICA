@@ -73,6 +73,16 @@ export default function MyLocationScreen() {
   }, []);
 
   useEffect(() => {
+    return () => {
+      watcher.current?.remove();
+      watcher.current = null;
+      if (supabase && userId) {
+        void supabase.from('user_location_shares').delete().eq('user_id', userId);
+      }
+    };
+  }, [userId]);
+
+  useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state !== 'active' && watcher.current) {
         watcher.current.remove();
@@ -103,8 +113,8 @@ export default function MyLocationScreen() {
         return;
       }
       const initial = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const save = async (position: Location.LocationObject) => {
-        if (!supabase || saving.current) return;
+      const save = async (position: Location.LocationObject): Promise<boolean> => {
+        if (!supabase || saving.current) return false;
         saving.current = true;
         const row = {
           user_id: userId,
@@ -117,7 +127,7 @@ export default function MyLocationScreen() {
         saving.current = false;
         if (error) {
           if (mounted.current) setMessage('The GPS fix was received, but Supabase did not confirm saving it: ' + error.message);
-          return;
+          return false;
         }
         if (mounted.current) {
           setSaved({
@@ -128,8 +138,10 @@ export default function MyLocationScreen() {
           });
           setMessage('Your latest location is saved securely to your PRICEWATCH account.');
         }
+        return true;
       };
-      await save(initial);
+      const initialSaved = await save(initial);
+      if (!initialSaved) return;
       watcher.current = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.Balanced, timeInterval: 30000, distanceInterval: 100 },
         position => { void save(position); },
