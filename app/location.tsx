@@ -214,7 +214,7 @@ export default function MyLocationScreen() {
                   <Marker key={market.id} coordinate={{ latitude: market.latitude, longitude: market.longitude }} title={market.name} description="PRICEWATCH market directory" />
                 ))}
               </MapView>
-              <Text style={styles.mapCaption}>{marketPins.length} geotagged markets shown where verified coordinates are available.</Text>
+              <Text style={styles.mapCaption}>{marketPins.length} markets shown where coordinates are available.</Text>
             </View>
           ) : (
             <View style={styles.mapUnavailable}>
