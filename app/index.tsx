@@ -171,8 +171,8 @@ export default function HomeScreen() {
         </Pressable>
 
         <View style={styles.locationFilters}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Select state or FCT" onPress={() => { setLocationSearch(''); setLocationPicker('state'); }} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>STATE / FCT</Text><View style={styles.locationSelectBottom}><Text numberOfLines={1} style={styles.locationSelectValue}>{states.find(item => item.id === selectedState)?.name || 'Choose state'}</Text><View style={styles.locationChevron}><Feather name="chevron-down" size={17} color="#FFFFFF" /></View></View></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Select local government" onPress={() => { setLocationSearch(''); setLocationPicker(selectedState ? 'lga' : 'state'); }} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>LOCAL GOVERNMENT</Text><View style={styles.locationSelectBottom}><Text numberOfLines={1} style={styles.locationSelectValue}>{lgas.find(item => item.id === selectedLga)?.name || 'Choose LGA'}</Text><View style={styles.locationChevron}><Feather name="chevron-down" size={17} color="#FFFFFF" /></View></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Select state or FCT" onPress={() => { setLocationSearch(''); setLocationPicker('state'); }} style={styles.locationSelect}><View style={styles.locationSelectHeading}><Feather name="map-pin" size={15} color="#6416A8" /><Text style={styles.locationSelectLabel}>STATE / FCT</Text></View><View style={styles.locationSelectBottom}><Text numberOfLines={1} style={styles.locationSelectValue}>{states.find(item => item.id === selectedState)?.name || 'Choose state'}</Text><View style={styles.locationChevron}><Feather name="chevron-down" size={17} color="#FFFFFF" /></View></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Select local government" onPress={() => { setLocationSearch(''); setLocationPicker(selectedState ? 'lga' : 'state'); }} style={styles.locationSelect}><View style={styles.locationSelectHeading}><Feather name="map" size={15} color="#6416A8" /><Text style={styles.locationSelectLabel}>LOCAL GOVERNMENT</Text></View><View style={styles.locationSelectBottom}><Text numberOfLines={1} style={styles.locationSelectValue}>{lgas.find(item => item.id === selectedLga)?.name || 'Choose LGA'}</Text><View style={styles.locationChevron}><Feather name="chevron-down" size={17} color="#FFFFFF" /></View></View></Pressable>
         </View>
 
         <View style={styles.hero}>
@@ -308,10 +308,11 @@ const styles = StyleSheet.create({
   searchEnd: { backgroundColor: '#EAF3ED', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 6 },
   searchEndText: { color: '#105B38', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
   locationFilters: { flexDirection: 'row', gap: 8 },
-  locationSelect: { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E0E7E1', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9 },
-  locationSelectLabel: { color: '#849087', fontSize: 7, fontWeight: '900', letterSpacing: 0.7 },
+  locationSelect: { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE7DE', borderBottomWidth: 3, borderBottomColor: '#6416A8', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 11 },
+  locationSelectHeading: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  locationSelectLabel: { color: '#78847B', fontSize: 8, fontWeight: '900', letterSpacing: 0.8 },
   locationSelectValue: { color: '#26362C', fontSize: 12, fontWeight: '900', flex: 1, marginRight: 7 },
-  locationSelectBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  locationSelectBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 9, backgroundColor: '#EFF7F0', borderRadius: 11, paddingHorizontal: 9, paddingVertical: 7 },
   locationChevron: { width: 27, height: 27, borderRadius: 9, backgroundColor: '#105B38', alignItems: 'center', justifyContent: 'center' },
   locationModalShade: { flex: 1, backgroundColor: 'rgba(10,20,14,0.55)', justifyContent: 'flex-end' },
   locationModal: { backgroundColor: '#F8FAF8', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18 },
