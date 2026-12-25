@@ -156,7 +156,7 @@ export default function HomeScreen() {
 
       setDataMessage('');
       return true;
-    } catch (error) {
+    } catch {
       // Keep the selected geography usable in this session, but report that
       // Supabase did not confirm persistence to the signed-in account.
       setDataMessage('Your location could not be saved to your account. Please check your connection and try again.');
