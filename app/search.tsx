@@ -74,7 +74,7 @@ export default function SearchScreen() {
       setMarkets((marketResult.data ?? []) as unknown as Market[]);
     }
     setLoading(false); setRefreshing(false);
-  }, []);
+  }, [params.stateId, params.lgaId]);
 
   useEffect(() => { void load(); }, [load]);
 
