@@ -95,3 +95,11 @@ The Android account dashboard supports profile photo capture or gallery upload t
 - Android map tiles require a Google Maps Android API key. Add a key restricted to the app package `com.pricewatchafrica.mobile` and the app signing certificate as the EAS environment variable `GOOGLE_MAPS_API_KEY`. The map remains disabled until that key is configured.
 - GPS and native map dependencies require a fresh Android build before the feature can run in an installed APK. Background tracking is not enabled in this release.
 - Active PRICEWATCH administrators can view only currently shared member locations through the restricted admin map. This visibility is disclosed on the member's location-sharing screen; location access is limited by RLS and expires when the member stops sharing or leaves the screen.
+
+
+## Location-scoped discovery
+- The home screen uses searchable, cascading State/FCT and Local Government selectors. Changing the state clears the previous LGA and reloads only that state's active local governments.
+- The selected location is passed into market search, service discovery and price reporting. Market listings, current price observations, verified service listings and market choices are filtered in Supabase queries, not downloaded nationally and filtered only on the phone.
+- Signed-in users' preferred state and LGA are saved to their `user_profiles` record; signed-out selections remain in the current app session.
+- The product catalogue and category taxonomy remain shared national reference data because product definitions are not geographically owned. Location-sensitive availability and price records remain scoped to the selected geography.
+- The selectors use icon-led cards, green selection surfaces, purple accents and searchable bottom-sheet pickers.
