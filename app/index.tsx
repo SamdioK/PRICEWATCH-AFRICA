@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ImageBackground, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ImageBackground, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
@@ -54,6 +55,7 @@ export default function HomeScreen() {
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [selectedLga, setSelectedLga] = useState<string | null>(null);
   const [locationPicker, setLocationPicker] = useState<'state' | 'lga' | null>(null);
+  const [locationSearch, setLocationSearch] = useState('');
 
   const loadDashboard = useCallback(async (refresh = false) => {
     if (!supabase) {
@@ -67,8 +69,8 @@ export default function HomeScreen() {
       const [categoryResult, productResult, marketResult, observationResult, stateResult, lgaCountResult] = await Promise.all([
         supabase.from('product_categories').select('id,name,slug,description').eq('is_active', true).order('sort_order'),
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
-        supabase.from('markets').select('id', { count: 'exact', head: true }).eq('is_active', true),
-        supabase.from('price_observations').select('id', { count: 'exact', head: true }).eq('is_current', true),
+        (() => { let q = supabase.from('markets').select('id,settlements!inner(local_governments!inner(state_id))', { count: 'exact', head: true }).eq('is_active', true); if (selectedState) q = q.eq('settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('settlements.local_governments.id', selectedLga); return q; })(),
+        (() => { let q = supabase.from('price_observations').select('id,markets!inner(settlements!inner(local_governments!inner(state_id)))', { count: 'exact', head: true }).eq('is_current', true); if (selectedState) q = q.eq('markets.settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('markets.settlements.local_governments.id', selectedLga); return q; })(),
         supabase.from('states').select('id,name').eq('is_active', true).order('name'),
         supabase.from('local_governments').select('id', { count: 'exact', head: true }).eq('is_active', true),
       ]);
@@ -95,7 +97,7 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [selectedState, selectedLga]);
 
   useEffect(() => { void loadDashboard(); }, [loadDashboard]);
 
@@ -131,6 +133,8 @@ export default function HomeScreen() {
   };
 
   const open = (route: string) => router.push(route as never);
+  const openSearch = (extra: Record<string, string> = {}) => router.push({ pathname: '/search', params: { ...extra, ...(selectedState ? { stateId: selectedState } : {}), ...(selectedLga ? { lgaId: selectedLga } : {}) } } as never);
+  const locationOptions = (locationPicker === 'state' ? states : lgas).filter(item => item.name.toLocaleLowerCase().includes(locationSearch.trim().toLocaleLowerCase()));
 
   return (
     <View style={styles.screen}>
@@ -160,15 +164,15 @@ export default function HomeScreen() {
           <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>{states.find(item => item.id === selectedState)?.name || 'Nigeria'}</Text></View>
         </View>
 
-        <Pressable accessibilityRole="button" onPress={() => open('/search')} style={styles.searchBar}>
+        <Pressable accessibilityRole="button" onPress={() => openSearch()} style={styles.searchBar}>
           <Text style={styles.searchGlyph}>⌕</Text>
           <Text style={styles.searchPlaceholder}>What are you looking to buy?</Text>
           <View style={styles.searchEnd}><Text style={styles.searchEndText}>SEARCH</Text></View>
         </Pressable>
 
         <View style={styles.locationFilters}>
-          <Pressable onPress={() => setLocationPicker('state')} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>STATE / FCT</Text><Text style={styles.locationSelectValue}>{states.find(item => item.id === selectedState)?.name || 'Choose state'}  ⌄</Text></Pressable>
-          <Pressable onPress={() => selectedState ? setLocationPicker('lga') : setLocationPicker('state')} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>LOCAL GOVERNMENT</Text><Text style={styles.locationSelectValue}>{lgas.find(item => item.id === selectedLga)?.name || 'Choose LGA'}  ⌄</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Select state or FCT" onPress={() => { setLocationSearch(''); setLocationPicker('state'); }} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>STATE / FCT</Text><View style={styles.locationSelectBottom}><Text numberOfLines={1} style={styles.locationSelectValue}>{states.find(item => item.id === selectedState)?.name || 'Choose state'}</Text><View style={styles.locationChevron}><Feather name="chevron-down" size={17} color="#FFFFFF" /></View></View></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Select local government" onPress={() => { setLocationSearch(''); setLocationPicker(selectedState ? 'lga' : 'state'); }} style={styles.locationSelect}><Text style={styles.locationSelectLabel}>LOCAL GOVERNMENT</Text><View style={styles.locationSelectBottom}><Text numberOfLines={1} style={styles.locationSelectValue}>{lgas.find(item => item.id === selectedLga)?.name || 'Choose LGA'}</Text><View style={styles.locationChevron}><Feather name="chevron-down" size={17} color="#FFFFFF" /></View></View></Pressable>
         </View>
 
         <View style={styles.hero}>
@@ -177,7 +181,7 @@ export default function HomeScreen() {
             <Text style={styles.heroEyebrow}>SMARTER BUYING STARTS HERE</Text>
             <Text style={styles.heroTitle}>Know the price{ '\n' }before you buy.</Text>
             <Text style={styles.heroBody}>Compare essential goods across markets. Follow changes. Make decisions with better information.</Text>
-            <Pressable accessibilityRole="button" onPress={() => open('/search')} style={styles.heroButton}>
+            <Pressable accessibilityRole="button" onPress={() => openSearch()} style={styles.heroButton}>
               <Text style={styles.heroButtonText}>Explore market prices</Text><Text style={styles.heroArrow}>↗</Text>
             </Pressable>
           </View>
@@ -217,7 +221,7 @@ export default function HomeScreen() {
         ) : categories.length > 0 ? (
           <View style={styles.categoryGrid}>
             {categories.map((category, index) => (
-              <Pressable key={category.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/search', params: { category: category.slug } } as never)} style={styles.categoryCard}>
+              <Pressable key={category.id} accessibilityRole="button" onPress={() => openSearch({ category: category.slug })} style={styles.categoryCard}>
                 <ImageBackground source={{ uri: categoryPhotos[category.slug] }} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
                   <View style={styles.categoryPhotoBadge}><Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text></View>
                 </ImageBackground>
@@ -265,7 +269,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       <Modal visible={!!locationPicker} transparent animationType="slide" onRequestClose={() => setLocationPicker(null)}>
-        <View style={styles.locationModalShade}><View style={styles.locationModal}><View style={styles.locationModalHead}><Text style={styles.sectionTitle}>{locationPicker === 'state' ? 'Choose a state or FCT' : 'Choose a local government'}</Text><Pressable onPress={() => setLocationPicker(null)}><Text style={styles.locationModalClose}>✕</Text></Pressable></View><ScrollView style={{ maxHeight: 430 }}>{(locationPicker === 'state' ? states : lgas).map(item => <Pressable key={item.id} style={styles.locationOption} onPress={() => { if (locationPicker === 'state') { setSelectedState(item.id); setSelectedLga(null); void saveLocation(item.id, null); } else { setSelectedLga(item.id); void saveLocation(selectedState, item.id); } setLocationPicker(null); }}><Text style={styles.locationOptionText}>{item.name}</Text><Text style={styles.locationModalClose}>›</Text></Pressable>)}</ScrollView></View></View>
+        <View style={styles.locationModalShade}><View style={styles.locationModal}><View style={styles.locationModalHead}><View><Text style={styles.sectionTitle}>{locationPicker === 'state' ? 'Choose a state or FCT' : 'Choose a local government'}</Text><Text style={styles.sectionSub}>{locationPicker === 'state' ? 'Your directory will be limited to this state' : 'Showing LGAs in the selected state'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close location selector" onPress={() => setLocationPicker(null)} style={styles.modalCloseButton}><Feather name="x" size={18} color="#6416A8" /></Pressable></View><View style={styles.locationSearchBox}><Feather name="search" size={17} color="#16784A" /><TextInput value={locationSearch} onChangeText={setLocationSearch} placeholder={locationPicker === 'state' ? 'Search state or FCT' : 'Search local government'} placeholderTextColor="#89948C" style={styles.locationSearchInput} /></View><ScrollView style={{ maxHeight: 430 }} keyboardShouldPersistTaps="handled">{locationOptions.map(item => <Pressable key={item.id} style={styles.locationOption} onPress={() => { if (locationPicker === 'state') { setSelectedState(item.id); setSelectedLga(null); void saveLocation(item.id, null); } else { setSelectedLga(item.id); void saveLocation(selectedState, item.id); } setLocationSearch(''); setLocationPicker(null); }}><Text style={styles.locationOptionText}>{item.name}</Text>{((locationPicker === 'state' && item.id === selectedState) || (locationPicker === 'lga' && item.id === selectedLga)) ? <Feather name="check-circle" size={18} color="#16784A" /> : <Feather name="chevron-right" size={18} color="#8B6B31" />}</Pressable>)}{locationOptions.length === 0 && <Text style={styles.emptyBody}>No matching locations found.</Text>}</ScrollView></View></View>
       </Modal>
 
       <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
@@ -306,12 +310,16 @@ const styles = StyleSheet.create({
   locationFilters: { flexDirection: 'row', gap: 8 },
   locationSelect: { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E0E7E1', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9 },
   locationSelectLabel: { color: '#849087', fontSize: 7, fontWeight: '900', letterSpacing: 0.7 },
-  locationSelectValue: { color: '#26362C', fontSize: 10, fontWeight: '800', marginTop: 4 },
+  locationSelectValue: { color: '#26362C', fontSize: 12, fontWeight: '900', flex: 1, marginRight: 7 },
+  locationSelectBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  locationChevron: { width: 27, height: 27, borderRadius: 9, backgroundColor: '#105B38', alignItems: 'center', justifyContent: 'center' },
   locationModalShade: { flex: 1, backgroundColor: 'rgba(10,20,14,0.55)', justifyContent: 'flex-end' },
   locationModal: { backgroundColor: '#F8FAF8', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18 },
-  locationModalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 10 },
-  locationModalClose: { color: '#6416A8', fontSize: 19, fontWeight: '900' },
-  locationOption: { paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#E5EBE5', flexDirection: 'row', justifyContent: 'space-between' },
+  locationModalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 14 },
+  modalCloseButton: { width: 34, height: 34, borderRadius: 12, backgroundColor: '#F1EAF7', alignItems: 'center', justifyContent: 'center' },
+  locationSearchBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E0E7E1', borderRadius: 12, paddingHorizontal: 12, marginBottom: 8 },
+  locationSearchInput: { flex: 1, color: '#17251D', fontSize: 12, paddingVertical: 9 },
+  locationOption: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E5EBE5', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   locationOptionText: { color: '#26362C', fontSize: 12, fontWeight: '700' },
   hero: { minHeight: 302, borderRadius: 23, backgroundColor: '#105B38', overflow: 'hidden', padding: 21, justifyContent: 'flex-start' },
   heroCopy: { zIndex: 2, maxWidth: '88%' },
