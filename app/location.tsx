@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
+import MapView, { Marker, Region } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { theme } from '@/constants/theme';
@@ -13,6 +15,9 @@ type SavedLocation = {
   accuracy_m: number | null;
   captured_at: string;
 };
+type MarketPin = { id: string; name: string; latitude: number; longitude: number };
+const MAPS_ENABLED = Boolean(Constants.expoConfig?.extra?.googleMapsEnabled);
+const DEFAULT_REGION: Region = { latitude: 9.082, longitude: 8.6753, latitudeDelta: 7, longitudeDelta: 7 };
 
 export default function MyLocationScreen() {
   const router = useRouter();
@@ -22,6 +27,8 @@ export default function MyLocationScreen() {
   const mounted = useRef(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedLocation | null>(null);
+  const [marketPins, setMarketPins] = useState<MarketPin[]>([]);
+  const [region, setRegion] = useState<Region>(DEFAULT_REGION);
   const [sharing, setSharing] = useState(false);
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
@@ -60,7 +67,25 @@ export default function MyLocationScreen() {
         .eq('user_id', user.id)
         .maybeSingle();
       if (error) setMessage('Your saved location status could not be loaded. ' + error.message);
-      else if (data && active) setSaved(data as SavedLocation);
+      else if (data && active) {
+        setSaved(data as SavedLocation);
+        setRegion({ latitude: data.latitude, longitude: data.longitude, latitudeDelta: 0.08, longitudeDelta: 0.08 });
+      }
+      const { data: markets } = await supabase
+        .from('markets')
+        .select('id,name,latitude,longitude')
+        .eq('is_active', true)
+        .not('latitude', 'is', null)
+        .not('longitude', 'is', null)
+        .limit(500);
+      if (active && markets) {
+        setMarketPins(markets.map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          latitude: Number(item.latitude),
+          longitude: Number(item.longitude),
+        })).filter((item: MarketPin) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude)));
+      }
       setBusy(false);
     }
     void load();
@@ -136,6 +161,7 @@ export default function MyLocationScreen() {
             accuracy_m: row.accuracy_m,
             captured_at: row.captured_at,
           });
+          setRegion({ latitude: row.latitude, longitude: row.longitude, latitudeDelta: 0.08, longitudeDelta: 0.08 });
           setMessage('Your latest location is saved securely to your PRICEWATCH account.');
         }
         return true;
@@ -180,6 +206,23 @@ export default function MyLocationScreen() {
           <Text style={styles.copy}>
             Allow PRICEWATCH to use your device GPS while this screen is open. This can support nearby-market discovery and location-based price information.
           </Text>
+          {MAPS_ENABLED ? (
+            <View style={styles.mapFrame}>
+              <MapView style={styles.map} region={region} onRegionChangeComplete={setRegion} showsUserLocation={sharing} showsMyLocationButton>
+                {saved && <Marker coordinate={{ latitude: saved.latitude, longitude: saved.longitude }} title="Your device" description="Your latest shared GPS location" pinColor={theme.colors.purple} />}
+                {marketPins.map(market => (
+                  <Marker key={market.id} coordinate={{ latitude: market.latitude, longitude: market.longitude }} title={market.name} description="PRICEWATCH market directory" />
+                ))}
+              </MapView>
+              <Text style={styles.mapCaption}>{marketPins.length} geotagged markets shown where verified coordinates are available.</Text>
+            </View>
+          ) : (
+            <View style={styles.mapUnavailable}>
+              <Ionicons name="map-outline" size={27} color={theme.colors.purple} />
+              <Text style={styles.mapUnavailableTitle}>Map provider setup required</Text>
+              <Text style={styles.meta}>Add a restricted Google Maps Android API key as GOOGLE_MAPS_API_KEY in the EAS preview environment, then create a new Android build to activate the map.</Text>
+            </View>
+          )}
           <View style={styles.statusRow}>
             <View style={[styles.dot, sharing && styles.dotOn]} />
             <Text style={styles.status}>{sharing ? 'Live location sharing is active' : 'Location sharing is off'}</Text>
@@ -230,6 +273,11 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#A4AAA6' },
   dotOn: { backgroundColor: '#128343' },
   status: { color: theme.colors.ink, fontSize: 13, fontWeight: '800' },
+  mapFrame: { height: 270, borderRadius: 14, overflow: 'hidden', backgroundColor: '#E8EEE9' },
+  map: { flex: 1 },
+  mapCaption: { color: theme.colors.muted, backgroundColor: '#F4F7F4', padding: 8, fontSize: 10 },
+  mapUnavailable: { backgroundColor: '#F0EAF8', borderRadius: 14, padding: 16, gap: 7 },
+  mapUnavailableTitle: { color: theme.colors.ink, fontWeight: '900', fontSize: 13 },
   locationBox: { backgroundColor: '#F4F7F4', borderRadius: 13, padding: 14, gap: 5 },
   locationLabel: { color: theme.colors.muted, fontSize: 11, fontWeight: '800' },
   coordinates: { color: theme.colors.ink, fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'] },
