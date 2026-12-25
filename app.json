@@ -24,7 +24,13 @@
           "faceIDPermission": "Allow PRICEWATCH AFRICA to use Face ID for secure account access."
         }
       ],
-      "expo-updates"
+      "expo-updates",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow PRICEWATCH AFRICA to use your location while the app is open to find nearby markets and provide location-based price information."
+        }
+      ]
     ],
     "android": {
       "package": "com.pricewatchafrica.mobile",
