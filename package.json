@@ -31,7 +31,8 @@
     "expo-keep-awake": "~14.1.4",
     "@expo/vector-icons": "^14.1.0",
     "expo-local-authentication": "~16.0.5",
-    "expo-location": "~18.1.6"
+    "expo-location": "~18.1.6",
+    "react-native-maps": "1.20.1"
   },
   "devDependencies": {
     "@types/react": "~19.0.10",
