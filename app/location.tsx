@@ -245,7 +245,7 @@ export default function MyLocationScreen() {
             <Text style={styles.actionText}>{busy ? 'Please wait…' : sharing ? 'Stop sharing location' : 'Enable live location'}</Text>
           </Pressable>
           <Text style={styles.privacy}>
-            Privacy: only your signed-in account can read this location. PRICEWATCH does not publish your coordinates to other users. Sharing stops when you leave this screen or the app goes into the background. You can also remove the saved location using the stop button.
+            Privacy: while sharing is enabled, your location is visible to you and authorised PRICEWATCH administrators. It is not public or visible to ordinary members. Sharing stops when you leave this screen or the app goes into the background. You can remove the saved location using the stop button.
           </Text>
         </View>
         {!!message && <Text style={styles.message}>{message}</Text>}
