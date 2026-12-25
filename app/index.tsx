@@ -214,7 +214,7 @@ export default function HomeScreen() {
 
         <View style={styles.sectionHeader}>
           <View><Text style={styles.sectionTitle}>Browse categories</Text><Text style={styles.sectionSub}>Explore the goods people buy every day</Text></View>
-          <Pressable onPress={() => open('/search')}><Text style={styles.textLink}>VIEW ALL  ↗</Text></Pressable>
+          <Pressable onPress={() => openSearch()}><Text style={styles.textLink}>VIEW ALL  ↗</Text></Pressable>
         </View>
         {loading && categories.length === 0 ? (
           <View style={styles.loadingPanel}><ActivityIndicator color={theme.colors.green} /><Text style={styles.loadingText}>Loading the product catalogue</Text></View>
