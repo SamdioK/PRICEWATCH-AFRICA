@@ -202,6 +202,7 @@ export default function ProfileScreen(){
     <ActionTile icon="phone-portrait-outline" color="#1678C8" title="Current Device" subtitle="This signed-in device" onPress={()=>Alert.alert('Current device','You are signed in on this device. Sign out below to end this session.')}/>
     <ActionTile icon="navigate-circle-outline" color={theme.colors.green} title="Live GPS Location" subtitle="Manage your private device location" onPress={()=>router.push('/location')}/>
     {canInvite&&<ActionTile icon="person-add" color={theme.colors.gold} title="Invite a User" subtitle="Invite a new PRICEWATCH member" onPress={()=>router.push('/invite-user')}/>}
+    {canInvite&&<ActionTile icon="map" color={theme.colors.purple} title="Consented Live Locations" subtitle="View members sharing GPS" onPress={()=>router.push('/admin-locations')}/>}
    </View>}
 
    {user&&<View style={s.lowerGrid}>
