@@ -94,3 +94,4 @@ The Android account dashboard supports profile photo capture or gallery upload t
 - The map displays the user's current location and active markets only when market coordinates are present. No market coordinates are fabricated.
 - Android map tiles require a Google Maps Android API key. Add a key restricted to the app package `com.pricewatchafrica.mobile` and the app signing certificate as the EAS environment variable `GOOGLE_MAPS_API_KEY`. The map remains disabled until that key is configured.
 - GPS and native map dependencies require a fresh Android build before the feature can run in an installed APK. Background tracking is not enabled in this release.
+- Active PRICEWATCH administrators can view only currently shared member locations through the restricted admin map. This visibility is disclosed on the member's location-sharing screen; location access is limited by RLS and expires when the member stops sharing or leaves the screen.
