@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/constants/theme';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
@@ -11,6 +11,7 @@ type Choice = { id: string; label: string; detail: string };
 
 export default function ReportScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ stateId?: string; lgaId?: string }>();
   const [variants, setVariants] = useState<Variant[]>([]);
   const [markets, setMarkets] = useState<Market[]>([]);
   const [variantId, setVariantId] = useState('');
@@ -33,7 +34,7 @@ export default function ReportScreen() {
       const [{ data: authData }, variantsResult, marketsResult] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from('product_variants').select('id,variant_name,pack_quantity,pack_unit,products!inner(name,is_active)').eq('is_active', true).eq('products.is_active', true).order('variant_name'),
-        supabase.from('markets').select('id,name,settlements!inner(name,local_governments!inner(name,states!inner(name)))').eq('is_active', true).order('name'),
+        (() => { let q = supabase.from('markets').select('id,name,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))').eq('is_active', true).order('name'); if (params.stateId) q = q.eq('settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('settlements.local_governments.id', params.lgaId); return q; })(),
       ]);
       if (!active) return;
       setUserId(authData.user?.id ?? null);
