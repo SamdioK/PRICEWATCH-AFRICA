@@ -200,6 +200,7 @@ export default function ProfileScreen(){
     <ActionTile icon="finger-print" color="#8B13D1" title="Biometric Login" subtitle="Fingerprint and face verification" onPress={()=>router.push('/account-security')}/>
     <ActionTile icon="camera" color="#087C35" title="Update Photo" subtitle="Take a photo or upload from gallery" onPress={photoOptions}/>
     <ActionTile icon="phone-portrait-outline" color="#1678C8" title="Current Device" subtitle="This signed-in device" onPress={()=>Alert.alert('Current device','You are signed in on this device. Sign out below to end this session.')}/>
+    <ActionTile icon="navigate-circle-outline" color={theme.colors.green} title="Live GPS Location" subtitle="Manage your private device location" onPress={()=>router.push('/location')}/>
     {canInvite&&<ActionTile icon="person-add" color={theme.colors.gold} title="Invite a User" subtitle="Invite a new PRICEWATCH member" onPress={()=>router.push('/invite-user')}/>}
    </View>}
 
