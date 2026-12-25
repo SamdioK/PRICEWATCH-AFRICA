@@ -132,7 +132,7 @@ export default function HomeScreen() {
     if (error) setDataMessage('Your location could not be saved to your account.');
   };
 
-  const open = (route: string) => router.push(route as never);
+  const open = (route: string) => { const scoped = ['/search', '/order-services', '/report', '/trends'].includes(route); router.push((scoped ? { pathname: route, params: { ...(selectedState ? { stateId: selectedState } : {}), ...(selectedLga ? { lgaId: selectedLga } : {}) } } : route) as never); };
   const openSearch = (extra: Record<string, string> = {}) => router.push({ pathname: '/search', params: { ...extra, ...(selectedState ? { stateId: selectedState } : {}), ...(selectedLga ? { lgaId: selectedLga } : {}) } } as never);
   const locationOptions = (locationPicker === 'state' ? states : lgas).filter(item => item.name.toLocaleLowerCase().includes(locationSearch.trim().toLocaleLowerCase()));
 
