@@ -34,7 +34,7 @@ function formatPrice(amount: number, currency: string) {
 }
 
 export default function SearchScreen() {
-  const params = useLocalSearchParams<{ category?: string }>();
+  const params = useLocalSearchParams<{ category?: string; stateId?: string; lgaId?: string }>();
   const [tab, setTab] = useState<Tab>(params.category ? 'products' : 'prices');
   const [categorySlug, setCategorySlug] = useState(params.category || '');
   const [query, setQuery] = useState('');
@@ -56,15 +56,11 @@ export default function SearchScreen() {
     if (refresh) setRefreshing(true); else setLoading(true);
     setError('');
     const [priceResult, productResult, marketResult] = await Promise.all([
-      supabase.from('price_observations')
-        .select('id,price_amount,currency_code,price_type,observed_at,verification_status,product_variants!inner(variant_name,pack_quantity,pack_unit,products!inner(name)),markets!inner(name,settlements!inner(name,local_governments!inner(name,states!inner(name)))),price_reports(seller_label)')
-        .eq('is_current', true).order('observed_at', { ascending: false }).limit(100),
+      (() => { let q = supabase.from('price_observations').select('id,price_amount,currency_code,price_type,observed_at,verification_status,product_variants!inner(variant_name,pack_quantity,pack_unit,products!inner(name)),markets!inner(name,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))),price_reports(seller_label)').eq('is_current', true).order('observed_at', { ascending: false }).limit(100); if (params.stateId) q = q.eq('markets.settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('markets.settlements.local_governments.id', params.lgaId); return q; })(),
       supabase.from('products')
         .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
         .eq('is_active', true).order('name').range(0, 199),
-      supabase.from('markets')
-        .select('id,name,address,settlements!inner(name,local_governments!inner(name,states!inner(name)))')
-        .eq('is_active', true).order('name').limit(200),
+      (() => { let q = supabase.from('markets').select('id,name,address,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))').eq('is_active', true).order('name').limit(200); if (params.stateId) q = q.eq('settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('settlements.local_governments.id', params.lgaId); return q; })(),
     ]);
     const firstError = priceResult.error || productResult.error || marketResult.error;
     if (firstError) {
@@ -107,9 +103,9 @@ export default function SearchScreen() {
 
   return (
     <View style={s.page}>
-      <Text style={s.kicker}>PRICEWATCH AFRICA · BENUE PILOT</Text>
+      <Text style={s.kicker}>PRICEWATCH AFRICA · {params.lgaId ? 'LOCAL MARKET VIEW' : params.stateId ? 'STATE MARKET VIEW' : 'NATIONAL DIRECTORY'}</Text>
       <Text style={s.title}>Explore the market</Text>
-      <Text style={s.copy}>Search the product catalogue, discover market locations or compare published price observations.</Text>
+      <Text style={s.copy}>Search the product catalogue, discover market locations or compare published price observations{params.lgaId ? ' in your selected local government' : params.stateId ? ' in your selected state' : ' nationwide'}.</Text>
       <View style={s.searchBox}><Text style={s.searchIcon}>⌕</Text><TextInput value={query} onChangeText={setQuery} placeholder="Search rice, beans, market, town…" placeholderTextColor="#89948C" style={s.input} returnKeyType="search" /></View>
       <View style={s.tabs}>
         {(['prices','products','markets'] as Tab[]).map((item) => (
