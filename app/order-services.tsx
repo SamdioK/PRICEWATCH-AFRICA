@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 
 type ServiceCategory = { id: string; name: string; slug: string; description: string | null; icon_key: string | null };
@@ -32,13 +32,14 @@ function money(value: number, currency: string) {
 
 export default function OrderServicesScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ stateId?: string; lgaId?: string }>();
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [listings, setListings] = useState<Listing[]>([]);
   const [states, setStates] = useState<StateRow[]>([]);
   const [lgas, setLgas] = useState<LgaRow[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedState, setSelectedState] = useState<string | null>(null);
-  const [selectedLga, setSelectedLga] = useState<string | null>(null);
+  const [selectedState, setSelectedState] = useState<string | null>(params.stateId || null);
+  const [selectedLga, setSelectedLga] = useState<string | null>(params.lgaId || null);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -56,7 +57,7 @@ export default function OrderServicesScreen() {
     setLoading(true); setError('');
     const [categoryResult, listingResult, stateResult] = await Promise.all([
       supabase.from('service_categories').select('id,name,slug,description,icon_key').eq('is_active', true).order('sort_order'),
-      supabase.from('service_listings').select('id,title,description,listing_type,price_amount,currency_code,price_type,unit_label,availability_status,service_categories(name,slug),service_provider_profiles!inner(id,business_name,description,phone_e164,street_address,state_id,local_government_id,states:states(name),local_governments:local_governments(name))').eq('is_active', true).in('availability_status', ['available','limited']).order('created_at', { ascending: false }).limit(150),
+      (() => { let q = supabase.from('service_listings').select('id,title,description,listing_type,price_amount,currency_code,price_type,unit_label,availability_status,service_categories(name,slug),service_provider_profiles!inner(id,business_name,description,phone_e164,street_address,state_id,local_government_id,states:states(name),local_governments:local_governments(name))').eq('is_active', true).in('availability_status', ['available','limited']).order('created_at', { ascending: false }).limit(150); if (selectedState) q = q.eq('service_provider_profiles.state_id', selectedState); if (selectedLga) q = q.eq('service_provider_profiles.local_government_id', selectedLga); return q; })(),
       supabase.from('states').select('id,name').eq('is_active', true).order('name'),
     ]);
     const issue = categoryResult.error || listingResult.error || stateResult.error;
@@ -67,7 +68,7 @@ export default function OrderServicesScreen() {
       setStates(stateResult.data ?? []);
     }
     setLoading(false);
-  }, []);
+  }, [selectedState, selectedLga]);
 
   useEffect(() => { void load(); }, [load]);
 
