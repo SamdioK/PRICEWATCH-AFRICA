@@ -86,3 +86,11 @@ The first operational pilot is Benue State, Nigeria. The national directory is p
 ## Account profile and device security
 
 The Android account dashboard supports profile photo capture or gallery upload to the private user-owned path in the `profile-photos` Supabase Storage bucket, editable profile details, and on-device fingerprint or facial authentication where the device supports and has enrolled the relevant biometric. Biometric preferences are stored in `public.user_profiles`; biometric templates remain on the Android device and are never uploaded. The native biometric integration requires a fresh Android preview build (app version 0.1.4, version code 5); an OTA update alone cannot add native modules.
+
+## Live GPS and market map
+- The account profile includes an opt-in live location screen. GPS is requested only after the signed-in user taps Enable live location and grants Android foreground location permission.
+- The app stores only the latest location in `public.user_location_shares`; row-level security limits read and write access to the authenticated owner. It is not published to other users.
+- Location updates run while the location screen is open. Sharing stops when the app goes into the background or the user leaves the screen; the saved location is deleted when sharing is stopped or the screen closes.
+- The map displays the user's current location and active markets only when market coordinates are present. No market coordinates are fabricated.
+- Android map tiles require a Google Maps Android API key. Add a key restricted to the app package `com.pricewatchafrica.mobile` and the app signing certificate as the EAS environment variable `GOOGLE_MAPS_API_KEY`. The map remains disabled until that key is configured.
+- GPS and native map dependencies require a fresh Android build before the feature can run in an installed APK. Background tracking is not enabled in this release.
