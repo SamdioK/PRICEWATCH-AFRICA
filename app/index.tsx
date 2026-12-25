@@ -125,11 +125,43 @@ export default function HomeScreen() {
   }, []);
 
   const saveLocation = async (stateId: string | null, lgaId: string | null) => {
-    if (!supabase) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error } = await supabase.from('user_profiles').update({ preferred_state_id: stateId, preferred_local_government_id: lgaId }).eq('user_id', user.id);
-    if (error) setDataMessage('Your location could not be saved to your account.');
+    if (!supabase) {
+      setDataMessage('Your location selection is available for this session, but account saving is unavailable.');
+      return false;
+    }
+
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) {
+        setDataMessage('Sign in to save your preferred location to your account.');
+        return false;
+      }
+
+      // Upsert handles accounts whose profile row has not yet been created.
+      // Selecting the saved row also prevents a zero-row update from appearing successful.
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .upsert({
+          user_id: user.id,
+          preferred_country_code: 'NG',
+          preferred_state_id: stateId,
+          preferred_local_government_id: lgaId,
+        }, { onConflict: 'user_id' })
+        .select('user_id,preferred_state_id,preferred_local_government_id')
+        .single();
+
+      if (error) throw error;
+      if (!data?.user_id) throw new Error('The profile update was not confirmed by Supabase.');
+
+      setDataMessage('');
+      return true;
+    } catch (error) {
+      // Keep the selected geography usable in this session, but report that
+      // Supabase did not confirm persistence to the signed-in account.
+      setDataMessage('Your location could not be saved to your account. Please check your connection and try again.');
+      return false;
+    }
   };
 
   const open = (route: string) => { const scoped = ['/search', '/order-services', '/report', '/trends'].includes(route); router.push((scoped ? { pathname: route, params: { ...(selectedState ? { stateId: selectedState } : {}), ...(selectedLga ? { lgaId: selectedLga } : {}) } } : route) as never); };
