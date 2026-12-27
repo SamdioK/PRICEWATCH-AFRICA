@@ -1,3 +1,4 @@
+import CountryPhoneInput from '@/components/CountryPhoneInput';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -62,7 +63,7 @@ export default function RegisterShopScreen(){
   :<>
    <Text style={s.label}>Business or service name *</Text><TextInput value={businessName} onChangeText={setBusinessName} placeholder="Enter your shop or business name" style={s.field}/>
    <Text style={s.label}>Business type *</Text><View style={s.typeRow}>{([{v:'shop',t:'Shop'},{v:'individual',t:'Individual'},{v:'company',t:'Company'},{v:'market_agent',t:'Market agent'}] as const).map(x=><Pressable key={x.v} onPress={()=>setProviderType(x.v)} style={[s.typeChip,providerType===x.v&&s.typeActive]}><Text style={[s.typeText,providerType===x.v&&s.typeTextActive]}>{x.t}</Text></Pressable>)}</View>
-   <Text style={s.label}>Business phone *</Text><TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+234…" style={s.field}/>
+   <Text style={s.label}>Business phone *</Text><CountryPhoneInput value={phone} onChange={setPhone}/>
    <Text style={s.label}>State *</Text><Pressable onPress={()=>setPicker('state')} style={s.select}><Text style={s.selectText}>{stateName}</Text><Text style={s.chevron}>⌄</Text></Pressable>
    <Text style={s.label}>Local government / FCT area council *</Text><Pressable onPress={()=>stateId?setPicker('lga'):Alert.alert('Choose a state first','Select a state before choosing a local government.')} style={s.select}><Text style={s.selectText}>{lgaName}</Text><Text style={s.chevron}>⌄</Text></Pressable>
    <Text style={s.label}>Shop or service address *</Text><TextInput value={address} onChangeText={setAddress} placeholder="Street, market, town and nearby landmark" style={[s.field,s.multiline]} multiline/>
