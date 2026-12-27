@@ -4,6 +4,7 @@ import {useRouter} from 'expo-router';
 import {Ionicons} from '@expo/vector-icons';
 import {supabase} from '@/lib/supabase';
 import {theme} from '@/constants/theme';
+import CountryPhoneInput from '@/components/CountryPhoneInput';
 
 export default function EditProfileScreen(){
  const router=useRouter();
@@ -26,8 +27,8 @@ export default function EditProfileScreen(){
    <Text style={s.label}>DISPLAY NAME</Text>
    <TextInput value={name} onChangeText={setName} placeholder="Your full name" placeholderTextColor="#9AA69E" style={s.input} autoCapitalize="words" maxLength={120}/>
    <Text style={s.label}>PHONE NUMBER</Text>
-   <TextInput value={phone} onChangeText={setPhone} placeholder="+2348012345678" placeholderTextColor="#9AA69E" style={s.input} keyboardType="phone-pad" maxLength={16}/>
-   <Text style={s.hint}>Use international format, including your country code.</Text>
+   <CountryPhoneInput value={phone} onChange={setPhone}/>
+   <Text style={s.hint}>Choose a country flag and calling code, then enter the local number. The saved number uses international E.164 format.</Text>
    {!!error&&<Text style={s.error}>{error}</Text>}{!!message&&<Text style={s.success}>{message}</Text>}
    <Pressable onPress={save} disabled={saving} style={s.button}>{saving?<ActivityIndicator color="#fff"/>:<Text style={s.buttonText}>Save profile</Text>}</Pressable>
   </View>
