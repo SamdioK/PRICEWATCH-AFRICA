@@ -5,7 +5,7 @@ import {PHONE_COUNTRIES,PhoneCountry} from '@/lib/phone-countries';
 import {theme} from '@/constants/theme';
 
 type Props={value:string;onChange:(value:string)=>void};
-const digits=(value:string)=>value.replace(/\\D/g,'');
+const digits=(value:string)=>value.replace(/\D/g,'');
 export default function CountryPhoneInput({value,onChange}:Props){
  const [country,setCountry]=useState<PhoneCountry>(PHONE_COUNTRIES.find(x=>x.code==='NG')!);
  const [local,setLocal]=useState('');
