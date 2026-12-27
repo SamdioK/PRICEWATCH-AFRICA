@@ -38,14 +38,14 @@ export default function ProfileScreen(){
   if(authError){setError(authError.message);setUser(null);setLoading(false);return;}
   setUser(current);
   if(!current){setProfile(null);setLoading(false);return;}
-  const [{data:row,error:profileError},{data:roles},{data:professionRows}] = await Promise.all([
+  const [{data:row,error:profileError},{data:roles},{data:professionRows,error:professionError}] = await Promise.all([
    supabase.from('user_profiles').select('display_name,phone_e164,avatar_path,biometric_fingerprint_enabled,biometric_face_enabled,created_at,profession_id').eq('user_id',current.id).maybeSingle(),
    supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin']),
    supabase.from('professions').select('id,name').eq('is_active',true).order('sort_order')
   ]);
   setProfessions(professionRows??[]);
   if(profileError)setError(profileError.message);
-  if(professionRows===null)setError((current)=>current||'The profession directory could not be loaded. Please try again later.');
+  if(professionError)setError((current)=>current||'The profession directory could not be loaded: '+professionError.message);
   setProfile(row as ProfileData|null);
   setCanInvite(Boolean(roles?.length));
   if(row?.avatar_path){const {data}=supabase.storage.from(BUCKET).getPublicUrl(row.avatar_path);setAvatarUrl(data.publicUrl);}
@@ -183,7 +183,7 @@ export default function ProfileScreen(){
 
    {user&&<View style={s.bioCard}>
     <View style={s.bioShield}><Ionicons name="shield-checkmark" size={35} color="#fff"/></View>
-    <View style={s.bioIntro}><Text style={s.bioTitle}>Biometric Security</Text><Text style={s.bioSub}>Use your face or fingerprint for quick and secure verification.</Text></View>
+    <View style={s.bioIntro}><Text style={s.bioTitle}>Biometric Security</Text><Text style={s.bioSub}>Use supported device biometrics for quick and secure verification.</Text></View>
     <View style={s.bioOptions}>
      <Pressable disabled={!fingerprintAvailable&&!profile?.biometric_fingerprint_enabled} onPress={()=>void setBiometric('fingerprint',!profile?.biometric_fingerprint_enabled)} style={[s.bioOption,!fingerprintAvailable&&!profile?.biometric_fingerprint_enabled&&{opacity:.5}]}>
       <MaterialCommunityIcons name="fingerprint" size={33} color={fingerprintAvailable?theme.colors.green:'#9AA69E'}/>
