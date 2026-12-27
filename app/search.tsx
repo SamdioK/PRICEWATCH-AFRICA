@@ -84,7 +84,7 @@ export default function SearchScreen() {
     if (!supabase || loadingMoreProducts || !hasMoreProducts) return;
     setLoadingMoreProducts(true);
     const { data, count, error: pageError } = await supabase.from('products')
-      .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
+      .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit,attributes)', { count: 'exact' })
       .eq('is_active', true).order('name').range(productOffset, productOffset + 199);
     if (pageError) setError(pageError.message);
     else {
