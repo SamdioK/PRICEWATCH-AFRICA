@@ -1,0 +1,49 @@
+name: PRICEWATCH Production OTA Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Branch containing the app changes to publish"
+        required: true
+        default: "feature/catalogue-500-products"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pricewatch-production-ota
+  cancel-in-progress: false
+
+jobs:
+  validate-and-publish:
+    name: Validate and publish OTA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out selected source branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-package-lock
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Publish update to Expo production channel
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN repository secret is missing."
+            exit 1
+          fi
+          npx --yes eas-cli@latest update --channel production --environment production --message "PRICEWATCH production OTA from ${{ inputs.source_branch }} at ${GITHUB_SHA}" --non-interactive
