@@ -16,7 +16,6 @@ const links=[
 export default function NavigationDrawer({visible,onClose,onNavigate}:Props){
  return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
   <View style={s.overlay}>
-   <Pressable accessibilityLabel="Close navigation" style={s.scrim} onPress={onClose}/>
    <View style={s.panel}>
     <View style={s.brandHeader}><View style={s.mark}><Text style={s.markText}>P</Text></View><View style={{flex:1}}><Text style={s.brand}>PRICEWATCH <Text style={s.gold}>AFRICA</Text></Text><Text style={s.tagline}>MARKET PRICE INTELLIGENCE</Text></View><Pressable onPress={onClose} style={s.close}><Ionicons name="close" size={23} color="#fff"/></Pressable></View>
     <Text style={s.menuLabel}>NAVIGATION</Text>
@@ -27,6 +26,7 @@ export default function NavigationDrawer({visible,onClose,onNavigate}:Props){
     </ScrollView>
     <View style={s.footer}><Text style={s.footerText}>PRICE TRANSPARENCY FOR ALL</Text></View>
    </View>
+   <Pressable accessibilityLabel="Close navigation" style={s.scrim} onPress={onClose}/>
   </View>
  </Modal>;
 }
