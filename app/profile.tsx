@@ -45,6 +45,7 @@ export default function ProfileScreen(){
   ]);
   setProfessions(professionRows??[]);
   if(profileError)setError(profileError.message);
+  if(professionRows===null)setError((current)=>current||'The profession directory could not be loaded. Please try again later.');
   setProfile(row as ProfileData|null);
   setCanInvite(Boolean(roles?.length));
   if(row?.avatar_path){const {data}=supabase.storage.from(BUCKET).getPublicUrl(row.avatar_path);setAvatarUrl(data.publicUrl);}
@@ -83,13 +84,13 @@ export default function ProfileScreen(){
   const path=user.id+'/avatar-'+Date.now()+'.'+extension;
   setBusy(true);setError('');
   try{
-   const response=await fetch(asset.uri);const blob=await response.blob();
-   const {error:uploadError}=await supabase.storage.from(BUCKET).upload(path,blob,{contentType:asset.mimeType||'image/jpeg',upsert:true,cacheControl:'3600'});
+   const response=await fetch(asset.uri);if(!response.ok)throw new Error('The selected photo could not be read from this device.');const fileBuffer=await response.arrayBuffer();
+   const {error:uploadError}=await supabase.storage.from(BUCKET).upload(path,fileBuffer,{contentType:asset.mimeType||'image/jpeg',upsert:false,cacheControl:'0'});
    if(uploadError)throw uploadError;
-   const {error:updateError}=await supabase.from('user_profiles').update({avatar_path:path}).eq('user_id',user.id);
-   if(updateError){await supabase.storage.from(BUCKET).remove([path]);throw updateError;}
+   const {data:updatedProfile,error:updateError}=await supabase.from('user_profiles').update({avatar_path:path}).eq('user_id',user.id).select('avatar_path').single();
+   if(updateError||!updatedProfile){await supabase.storage.from(BUCKET).remove([path]);throw updateError||new Error('Supabase did not confirm the profile photo update.');}
    const {data}=supabase.storage.from(BUCKET).getPublicUrl(path);
-   setAvatarUrl(data.publicUrl);setProfile(old=>old?{...old,avatar_path:path}:old);
+   setAvatarUrl(data.publicUrl+'?v='+Date.now());setProfile(old=>old?{...old,avatar_path:path}:old);
    Alert.alert('Profile photo updated','Your new photograph has been saved securely.');
   }catch(e){setError(e instanceof Error?e.message:'We could not upload your photograph. Please try again.');}
   finally{setBusy(false);}
@@ -117,15 +118,17 @@ export default function ProfileScreen(){
   }
   setBusy(true);setError('');
   const column=kind==='fingerprint'?'biometric_fingerprint_enabled':'biometric_face_enabled';
-  const {error:updateError}=await supabase.from('user_profiles').update({[column]:enabled}).eq('user_id',user.id);
-  if(updateError)setError(updateError.message);
-  else setProfile(old=>old?{...old,[column]:enabled}:old);
-  setBusy(false);
+  try{
+   const {error:updateError}=await supabase.from('user_profiles').update({[column]:enabled}).eq('user_id',user.id);
+   if(updateError)throw updateError;
+   setProfile(old=>old?{...old,[column]:enabled}:old);
+  }catch(e){setError(e instanceof Error?e.message:'The biometric setting could not be saved.');}
+  finally{setBusy(false);}
  }
 
  async function retryBiometric(){
-  const auth=await LocalAuthentication.authenticateAsync({promptMessage:'Verify your identity to open your PRICEWATCH account',cancelLabel:'Cancel',disableDeviceFallback:true});
-  setBiometricVerified(auth.success);
+  try{const auth=await LocalAuthentication.authenticateAsync({promptMessage:'Verify your identity to open your PRICEWATCH account',cancelLabel:'Cancel',disableDeviceFallback:false});setBiometricVerified(auth.success);}
+  catch(e){Alert.alert('Biometric verification unavailable',e instanceof Error?e.message:'Use your device screen lock to continue.');}
  }
  const name=profile?.display_name||user?.user_metadata?.display_name||'PRICEWATCH member';
  const joined=user?.created_at?new Date(user.created_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'Member';
@@ -159,7 +162,7 @@ export default function ProfileScreen(){
 
    {user?<View style={s.profileCard}>
     <View style={s.avatarWrap}>
-     {avatarUrl?<Image source={{uri:avatarUrl}} style={s.avatar}/>:<View style={s.avatarFallback}><Ionicons name="person" size={68} color="#fff"/></View>}
+     {avatarUrl?<Image key={avatarUrl} source={{uri:avatarUrl}} style={s.avatar} onError={()=>{setAvatarUrl(null);setError("The saved profile photo could not be loaded. Please upload it again.");}}/>:<View style={s.avatarFallback}><Ionicons name="person" size={68} color="#fff"/></View>}
      <Pressable accessibilityLabel="Update profile photo" onPress={photoOptions} style={s.cameraButton}><Ionicons name="camera" size={20} color="#fff"/></Pressable>
     </View>
     <View style={s.profileInfo}>
@@ -182,12 +185,12 @@ export default function ProfileScreen(){
     <View style={s.bioShield}><Ionicons name="shield-checkmark" size={35} color="#fff"/></View>
     <View style={s.bioIntro}><Text style={s.bioTitle}>Biometric Security</Text><Text style={s.bioSub}>Use your face or fingerprint for quick and secure verification.</Text></View>
     <View style={s.bioOptions}>
-     <Pressable onPress={()=>void setBiometric('fingerprint',!profile?.biometric_fingerprint_enabled)} style={s.bioOption}>
+     <Pressable disabled={!fingerprintAvailable&&!profile?.biometric_fingerprint_enabled} onPress={()=>void setBiometric('fingerprint',!profile?.biometric_fingerprint_enabled)} style={[s.bioOption,!fingerprintAvailable&&!profile?.biometric_fingerprint_enabled&&{opacity:.5}]}>
       <MaterialCommunityIcons name="fingerprint" size={33} color={fingerprintAvailable?theme.colors.green:'#9AA69E'}/>
       <Text style={s.bioOptionText}>Fingerprint</Text>
       <Ionicons name={profile?.biometric_fingerprint_enabled?'toggle':'toggle-outline'} size={29} color={profile?.biometric_fingerprint_enabled?theme.colors.green:'#9AA69E'}/>
      </Pressable>
-     <Pressable onPress={()=>void setBiometric('face',!profile?.biometric_face_enabled)} style={s.bioOption}>
+     <Pressable disabled={!faceAvailable&&!profile?.biometric_face_enabled} onPress={()=>void setBiometric('face',!profile?.biometric_face_enabled)} style={[s.bioOption,!faceAvailable&&!profile?.biometric_face_enabled&&{opacity:.5}]}>
       <MaterialCommunityIcons name="face-recognition" size={31} color={faceAvailable?theme.colors.green:'#9AA69E'}/>
       <Text style={s.bioOptionText}>Face recognition</Text>
       <Ionicons name={profile?.biometric_face_enabled?'toggle':'toggle-outline'} size={29} color={profile?.biometric_face_enabled?theme.colors.green:'#9AA69E'}/>
@@ -229,7 +232,7 @@ export default function ProfileScreen(){
    <View style={s.professionShade}><Pressable style={s.professionScrim} onPress={()=>setProfessionPickerOpen(false)}/><View style={[s.professionModal,{height:'78%',maxHeight:'78%'}]}><View style={s.sheetHandle}/><View style={s.professionModalHead}><View><Text style={s.lowerTitle}>Choose your profession</Text><Text style={s.professionHint}>Select the option that best describes your work</Text></View><Pressable onPress={()=>setProfessionPickerOpen(false)} style={s.professionClose}><Ionicons name="close" size={22} color={theme.colors.purple}/></Pressable></View><View style={s.professionSearch}><Ionicons name="search" size={18} color={theme.colors.green}/><TextInput value={professionSearch} onChangeText={setProfessionSearch} placeholder="Search professions" placeholderTextColor="#87938B" style={s.professionSearchInput}/></View><ScrollView style={s.professionList} contentContainerStyle={{paddingBottom:22}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
     <Pressable onPress={()=>void saveProfession(null)} style={s.professionOption}><Text style={s.professionOptionText}>Not specified</Text>{!profile?.profession_id&&<Ionicons name="checkmark-circle" size={19} color={theme.colors.green}/>}</Pressable>
     {professions.filter(item=>item.name.toLowerCase().includes(professionSearch.trim().toLowerCase())).map(item=><Pressable key={item.id} onPress={()=>void saveProfession(item.id)} style={s.professionOption}><Text style={s.professionOptionText}>{item.name}</Text>{profile?.profession_id===item.id&&<Ionicons name="checkmark-circle" size={19} color={theme.colors.green}/>}</Pressable>)}
-    {professions.filter(item=>item.name.toLowerCase().includes(professionSearch.trim().toLowerCase())).length===0&&<Text style={s.professionHint}>No matching professions</Text>}
+    {professions.filter(item=>item.name.toLowerCase().includes(professionSearch.trim().toLowerCase())).length===0&&<Text style={s.professionHint}>{professions.length===0?'The profession directory could not be loaded. Please try again later.':'No matching professions'}</Text>}
    </ScrollView></View></View>
   </Modal>
   <NavigationDrawer visible={drawerOpen} onClose={()=>setDrawerOpen(false)} onNavigate={(route)=>{setDrawerOpen(false);router.push(route as never);}} />
