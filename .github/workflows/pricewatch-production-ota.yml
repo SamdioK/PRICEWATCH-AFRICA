@@ -38,7 +38,7 @@ jobs:
       - name: TypeScript validation
         run: npm run typecheck
 
-      - name: Publish update to Expo production channel
+      - name: Publish update to Expo preview channel
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -46,4 +46,9 @@ jobs:
             echo "::error::EXPO_TOKEN repository secret is missing."
             exit 1
           fi
-          npx --yes eas-cli@latest update --channel production --environment production --message "PRICEWATCH production OTA from ${{ inputs.source_branch }} at ${GITHUB_SHA}" --non-interactive
+          npx --yes eas-cli@latest update --channel preview --environment preview --message "PRICEWATCH preview OTA from ${{ inputs.source_branch }} at ${GITHUB_SHA}" --non-interactive
+
+      - name: Publish update to Expo production channel
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest update --channel production --environment production --message "PRICEWATCH production OTA from ${{ inputs.source_branch }} at ${GITHUB_SHA}" --non-interactive
