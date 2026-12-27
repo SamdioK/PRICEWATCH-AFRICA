@@ -7,6 +7,7 @@ import {Ionicons,MaterialCommunityIcons} from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as LocalAuthentication from 'expo-local-authentication';
 import {theme} from '@/constants/theme';
+import NavigationDrawer from '@/components/NavigationDrawer';
 import {isSupabaseConfigured,supabase} from '@/lib/supabase';
 
 type ProfileData={display_name:string|null;phone_e164:string|null;avatar_path:string|null;biometric_fingerprint_enabled:boolean;biometric_face_enabled:boolean;created_at:string;profession_id:string|null};
@@ -23,7 +24,8 @@ export default function ProfileScreen(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [canInvite,setCanInvite]=useState(false);
- const [canManageCatalogue,setCanManageCatalogue]=useState(false);
+ const [drawerOpen,setDrawerOpen]=useState(false);
+ const [professionSearch,setProfessionSearch]=useState('');
  const [professions,setProfessions]=useState<Profession[]>([]);
  const [professionPickerOpen,setProfessionPickerOpen]=useState(false);
  const [biometricTypes,setBiometricTypes]=useState<LocalAuthentication.AuthenticationType[]>([]);
@@ -36,17 +38,15 @@ export default function ProfileScreen(){
   if(authError){setError(authError.message);setUser(null);setLoading(false);return;}
   setUser(current);
   if(!current){setProfile(null);setLoading(false);return;}
-  const [{data:row,error:profileError},{data:roles},{data:catalogueRoles},{data:professionRows}] = await Promise.all([
+  const [{data:row,error:profileError},{data:roles},{data:professionRows}] = await Promise.all([
    supabase.from('user_profiles').select('display_name,phone_e164,avatar_path,biometric_fingerprint_enabled,biometric_face_enabled,created_at,profession_id').eq('user_id',current.id).maybeSingle(),
    supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin']),
-   supabase.from('user_role_assignments').select('role').eq('user_id',current.id).eq('role','catalogue_admin'),
    supabase.from('professions').select('id,name').eq('is_active',true).order('sort_order')
   ]);
   setProfessions(professionRows??[]);
   if(profileError)setError(profileError.message);
   setProfile(row as ProfileData|null);
   setCanInvite(Boolean(roles?.length));
-  setCanManageCatalogue(Boolean(catalogueRoles?.length));
   if(row?.avatar_path){const {data}=supabase.storage.from(BUCKET).getPublicUrl(row.avatar_path);setAvatarUrl(data.publicUrl);}
   else setAvatarUrl(null);
   setLoading(false);
@@ -146,7 +146,7 @@ export default function ProfileScreen(){
   <StatusBar style="light" backgroundColor="#07532F"/>
   <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
    <View style={s.header}>
-    <Pressable accessibilityLabel="Open home" onPress={()=>router.push('/')} style={s.headerIcon}><Ionicons name="menu" size={25} color="#fff"/></Pressable>
+    <Pressable accessibilityLabel="Open home" onPress={()=>setDrawerOpen(true)} style={s.headerIcon}><Ionicons name="menu" size={25} color="#fff"/></Pressable>
     <View style={s.brandMark}><Text style={s.brandP}>P</Text></View>
     <View style={s.brandCopy}><Text style={s.brand}>PRICEWATCH <Text style={s.brandGold}>AFRICA</Text></Text><Text style={s.tagline}>Market Prices • Trends • Alerts • Verified Information</Text></View>
     <Pressable accessibilityLabel="Account security" onPress={()=>router.push('/account-security')} style={s.headerIcon}><Ionicons name="settings-sharp" size={23} color="#fff"/></Pressable>
@@ -172,7 +172,7 @@ export default function ProfileScreen(){
     <View style={s.authBadge}><Ionicons name="shield-checkmark" size={18} color="#087C3B"/><Text style={s.authText}>Authenticated</Text></View>
    </View>:<View style={s.emptyCard}><Text style={s.cardTitle}>Welcome to PRICEWATCH</Text><Text style={s.muted}>Sign in to manage your profile and account security.</Text><Pressable onPress={()=>router.push('/auth')} style={s.primaryButton}><Text style={s.primaryText}>Sign in or create account</Text></Pressable></View>}
 
-   {user&&<Pressable onPress={()=>setProfessionPickerOpen(true)} style={s.professionCard}>
+   {user&&<Pressable onPress={()=>{setProfessionSearch('');setProfessionPickerOpen(true);}} style={s.professionCard}>
     <Ionicons name="briefcase-outline" size={23} color={theme.colors.purple}/>
     <View style={{flex:1}}><Text style={s.professionLabel}>Your profession</Text><Text style={s.professionValue}>{professions.find(p=>p.id===profile?.profession_id)?.name||'Select your profession'}</Text></View>
     <Ionicons name="chevron-down" size={20} color={theme.colors.purple}/>
@@ -206,7 +206,7 @@ export default function ProfileScreen(){
     <ActionTile icon="navigate-circle-outline" color={theme.colors.green} title="Live GPS Location" subtitle="Manage your private device location" onPress={()=>router.push('/location')}/>
     {canInvite&&<ActionTile icon="person-add" color={theme.colors.gold} title="Invite a User" subtitle="Invite a new PRICEWATCH member" onPress={()=>router.push('/invite-user')}/>}
     {canInvite&&<ActionTile icon="map" color={theme.colors.purple} title="Consented Live Locations" subtitle="View members sharing GPS" onPress={()=>router.push('/admin-locations')}/>}
-    {canManageCatalogue&&<ActionTile icon="images" color={theme.colors.green} title="Catalogue Enrichment" subtitle="Review product images and brands" onPress={()=>router.push('/catalogue-enrichment')}/>}
+    <ActionTile icon="images" color={theme.colors.green} title="Catalogue Enrichment" subtitle="Review product images and brands" onPress={()=>router.push('/catalogue-enrichment')}/>
    </View>}
 
    {user&&<View style={s.lowerGrid}>
@@ -225,12 +225,14 @@ export default function ProfileScreen(){
    {busy&&<View style={s.busy}><ActivityIndicator color={theme.colors.green}/><Text style={s.muted}>Saving securely…</Text></View>}
    <Pressable onPress={()=>router.push('/developers')} style={s.teamLink}><Text style={s.teamText}>Meet the development team  ↗</Text></Pressable>
   </ScrollView>
-  <Modal visible={professionPickerOpen} transparent animationType="slide" onRequestClose={()=>setProfessionPickerOpen(false)}>
-   <View style={s.professionShade}><View style={s.professionModal}><View style={s.professionModalHead}><Text style={s.lowerTitle}>Choose your profession</Text><Pressable onPress={()=>setProfessionPickerOpen(false)}><Ionicons name="close" size={24} color={theme.colors.purple}/></Pressable></View><ScrollView style={{maxHeight:430}}>
-    <Pressable onPress={()=>void saveProfession(null)} style={s.professionOption}><Text style={s.professionOptionText}>Not specified</Text></Pressable>
-    {professions.map(item=><Pressable key={item.id} onPress={()=>void saveProfession(item.id)} style={s.professionOption}><Text style={s.professionOptionText}>{item.name}</Text>{profile?.profession_id===item.id&&<Ionicons name="checkmark-circle" size={19} color={theme.colors.green}/>}</Pressable>)}
+  <Modal visible={professionPickerOpen} transparent animationType="slide" statusBarTranslucent onRequestClose={()=>setProfessionPickerOpen(false)}>
+   <View style={s.professionShade}><Pressable style={s.professionScrim} onPress={()=>setProfessionPickerOpen(false)}/><View style={[s.professionModal,{height:'78%',maxHeight:'78%'}]}><View style={s.sheetHandle}/><View style={s.professionModalHead}><View><Text style={s.lowerTitle}>Choose your profession</Text><Text style={s.professionHint}>Select the option that best describes your work</Text></View><Pressable onPress={()=>setProfessionPickerOpen(false)} style={s.professionClose}><Ionicons name="close" size={22} color={theme.colors.purple}/></Pressable></View><View style={s.professionSearch}><Ionicons name="search" size={18} color={theme.colors.green}/><TextInput value={professionSearch} onChangeText={setProfessionSearch} placeholder="Search professions" placeholderTextColor="#87938B" style={s.professionSearchInput}/></View><ScrollView style={s.professionList} contentContainerStyle={{paddingBottom:22}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator>
+    <Pressable onPress={()=>void saveProfession(null)} style={s.professionOption}><Text style={s.professionOptionText}>Not specified</Text>{!profile?.profession_id&&<Ionicons name="checkmark-circle" size={19} color={theme.colors.green}/>}</Pressable>
+    {professions.filter(item=>item.name.toLowerCase().includes(professionSearch.trim().toLowerCase())).map(item=><Pressable key={item.id} onPress={()=>void saveProfession(item.id)} style={s.professionOption}><Text style={s.professionOptionText}>{item.name}</Text>{profile?.profession_id===item.id&&<Ionicons name="checkmark-circle" size={19} color={theme.colors.green}/>}</Pressable>)}
+    {professions.filter(item=>item.name.toLowerCase().includes(professionSearch.trim().toLowerCase())).length===0&&<Text style={s.professionHint}>No matching professions</Text>}
    </ScrollView></View></View>
   </Modal>
+  <NavigationDrawer visible={drawerOpen} onClose={()=>setDrawerOpen(false)} onNavigate={(route)=>{setDrawerOpen(false);router.push(route as never);}} />
   <View style={[s.bottomNav,{paddingBottom:Math.max(insets.bottom,8)+9}]}>
    <NavItem icon="home-outline" label="Home" onPress={()=>router.push('/')}/>
    <NavItem icon="storefront-outline" label="Markets" onPress={()=>router.push('/search')}/>
@@ -272,7 +274,7 @@ const s=StyleSheet.create({
  introCopy:{fontSize:11,color:'#31483B',marginTop:2},
  professionCard:{marginHorizontal:15,marginTop:10,backgroundColor:'#fff',borderWidth:1,borderColor:'#E3E8E3',borderRadius:15,padding:14,flexDirection:'row',alignItems:'center',gap:12},
  professionLabel:{fontSize:9,fontWeight:'900',letterSpacing:.7,color:'#87938B'},professionValue:{fontSize:12,fontWeight:'800',color:'#17251D',marginTop:3},
- professionShade:{flex:1,backgroundColor:'rgba(10,20,14,.55)',justifyContent:'flex-end'},professionModal:{backgroundColor:'#F8FAF8',borderTopLeftRadius:22,borderTopRightRadius:22,padding:18},professionModalHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingBottom:12},professionOption:{minHeight:48,borderBottomWidth:1,borderBottomColor:'#E3E9E3',flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12},professionOptionText:{fontSize:13,fontWeight:'700',color:'#26362C'},
+ professionShade:{flex:1,backgroundColor:'transparent',justifyContent:'flex-end'},professionScrim:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(10,20,14,.58)'},professionModal:{backgroundColor:'#F8FAF8',borderTopLeftRadius:24,borderTopRightRadius:24,paddingHorizontal:18,paddingTop:10,paddingBottom:16},sheetHandle:{width:42,height:4,borderRadius:4,backgroundColor:'#CBD4CD',alignSelf:'center',marginBottom:14},professionModalHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingBottom:13},professionHint:{fontSize:10,color:'#758178',marginTop:4},professionClose:{width:36,height:36,borderRadius:12,backgroundColor:'#F1EAF7',alignItems:'center',justifyContent:'center'},professionSearch:{height:44,flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:12,borderRadius:12,borderWidth:1,borderColor:'#E0E7E1',backgroundColor:'#fff',marginBottom:8},professionSearchInput:{flex:1,fontSize:12,color:'#17251D',paddingVertical:8},professionList:{flex:1},professionOption:{minHeight:48,borderBottomWidth:1,borderBottomColor:'#E3E9E3',flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:12},professionOptionText:{fontSize:13,fontWeight:'700',color:'#26362C'},
  profileCard:{marginHorizontal:15,backgroundColor:'#6416A8',borderRadius:22,padding:16,flexDirection:'row',alignItems:'center',gap:12,overflow:'hidden',minHeight:190},
  avatarWrap:{width:112,height:112,borderRadius:58,borderWidth:4,borderColor:'#fff',padding:3,position:'relative'},
  avatar:{width:'100%',height:'100%',borderRadius:55,backgroundColor:'#E9E9E9'},
