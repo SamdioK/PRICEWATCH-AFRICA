@@ -205,7 +205,7 @@ export default function ReportScreen() {
             <Text style={s.copy}>Images are uploaded to private PRICEWATCH storage, not kept as the source of truth on this device.</Text>
           </View>
           {!!error && <Text style={s.error}>{error}</Text>}
-          <Pressable disabled={saving || !variants.length || !markets.length} style={[s.button, (saving || !products.length || !markets.length) && s.buttonDisabled]} onPress={submit}>
+          <Pressable disabled={saving || !products.length || !markets.length} style={[s.button, (saving || !products.length || !markets.length) && s.buttonDisabled]} onPress={submit}>
             {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.buttonText}>Submit price report</Text>}
           </Pressable>
         </>}
