@@ -53,8 +53,8 @@ export default function ReportScreen() {
 
   const selectedProduct = products.find((item) => item.id === selectedProductId);
   const productVariants = selectedProduct?.product_variants ?? [];
-  const brandOptions = [...new Set(productVariants.map(v => v.attributes?.brand).filter((v): v is string => typeof v === 'string' && !!v))].sort();
-  const sizeOptions = brandOptions.length ? productVariants.filter(v => v.attributes?.brand === selectedBrand) : productVariants;
+  const brandOptions = [...new Set(productVariants.map(v => v.attributes?.brand ?? v.attributes?.variety).filter((v): v is string => typeof v === 'string' && !!v))].sort();
+  const sizeOptions = brandOptions.length ? productVariants.filter(v => (v.attributes?.brand ?? v.attributes?.variety) === selectedBrand) : productVariants;
   const selectedVariant = productVariants.find((item) => item.id === variantId);
   const selectedMarket = markets.find((item) => item.id === marketId);
   const choices: Choice[] = picker === 'product'
@@ -62,7 +62,7 @@ export default function ReportScreen() {
     : picker === 'brand'
       ? brandOptions.map(brand => ({ id: brand, label: brand, detail: `Choose ${brand}` }))
       : picker === 'variant'
-        ? sizeOptions.map(item => ({ id: item.id, label: brandOptions.length ? item.variant_name.replace(String(item.attributes?.brand) + ' — ', '') : item.variant_name, detail: `${item.pack_quantity} ${item.pack_unit}` }))
+        ? sizeOptions.map(item => ({ id: item.id, label: brandOptions.length ? item.variant_name.replace(String(item.attributes?.brand ?? item.attributes?.variety) + ' — ', '') : item.variant_name, detail: `${item.pack_quantity} ${item.pack_unit}` }))
         : markets.map((item) => ({ id: item.id, label: item.name, detail: `${item.settlements.name}, ${item.settlements.local_governments.name}, ${item.settlements.local_governments.states.name}` }));
 
   async function chooseEvidence() {
@@ -169,7 +169,7 @@ export default function ReportScreen() {
           {!!selectedProduct && <View style={s.field}>
             <Text style={s.label}>Size / pack</Text>
             <Pressable style={s.select} onPress={() => setPicker('variant')} disabled={brandOptions.length > 0 && !selectedBrand}>
-              <Text style={selectedVariant ? s.selectValue : s.placeholder}>{selectedVariant ? selectedVariant.variant_name.replace((String(selectedVariant.attributes?.brand ?? '') + ' — '), '') : 'Choose the exact size or pack'}</Text><Text style={s.chevron}>⌄</Text>
+              <Text style={selectedVariant ? s.selectValue : s.placeholder}>{selectedVariant ? selectedVariant.variant_name.replace((String(selectedVariant.attributes?.brand ?? selectedVariant.attributes?.variety ?? '') + ' — '), '') : 'Choose the exact size or pack'}</Text><Text style={s.chevron}>⌄</Text>
             </Pressable>
           </View>
           <View style={s.field}>
@@ -220,7 +220,7 @@ export default function ReportScreen() {
                 if (picker === 'product') {
                   const product = products.find(item => item.id === choice.id);
                   setSelectedProductId(choice.id); setSelectedBrand(''); setVariantId('');
-                  const brands = [...new Set((product?.product_variants ?? []).map(v => v.attributes?.brand).filter((v): v is string => typeof v === 'string' && !!v))];
+                  const brands = [...new Set((product?.product_variants ?? []).map(v => (v.attributes?.brand ?? v.attributes?.variety)).filter((v): v is string => typeof v === 'string' && !!v))];
                   setPicker(brands.length ? 'brand' : 'variant');
                 } else if (picker === 'brand') { setSelectedBrand(choice.id); setVariantId(''); setPicker('variant'); }
                 else if (picker === 'variant') { setVariantId(choice.id); setPicker(null); }
