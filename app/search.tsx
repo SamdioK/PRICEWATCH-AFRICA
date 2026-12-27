@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
@@ -13,8 +13,8 @@ type Observation = {
   price_reports?: { seller_label: string | null } | null;
 };
 type Product = {
-  id: string; name: string; description: string | null;
-  product_categories: { name: string; slug: string };
+  id: string; name: string; description: string | null; image_url: string | null;
+  product_categories: { name: string; slug: string; image_url: string | null };
   product_variants: { id: string; variant_name: string; pack_quantity: number; pack_unit: string; attributes: Record<string, unknown> | null }[];
 };
 type Market = {
@@ -35,6 +35,7 @@ function formatPrice(amount: number, currency: string) {
 
 export default function SearchScreen() {
   const params = useLocalSearchParams<{ category?: string; stateId?: string; lgaId?: string }>();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>(params.category ? 'products' : 'prices');
   const [categorySlug, setCategorySlug] = useState(params.category || '');
   const [query, setQuery] = useState('');
@@ -60,8 +61,8 @@ export default function SearchScreen() {
     const [priceResult, productResult, marketResult] = await Promise.all([
       (() => { let q = supabase.from('price_observations').select('id,price_amount,currency_code,price_type,observed_at,verification_status,product_variants!inner(variant_name,pack_quantity,pack_unit,products!inner(name)),markets!inner(name,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))),price_reports(seller_label)').eq('is_current', true).order('observed_at', { ascending: false }).limit(100); if (params.stateId) q = q.eq('markets.settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('markets.settlements.local_governments.id', params.lgaId); return q; })(),
       supabase.from('products')
-        .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit,attributes)', { count: 'exact' })
-        .eq('is_active', true).order('name').range(0, 199),
+        .select('id,name,description,image_url,product_categories!inner(name,slug,image_url),product_variants(id,variant_name,pack_quantity,pack_unit,attributes,image_url)', { count: 'exact' })
+        .eq('is_active', true).order('name').range(0, 999),
       (() => { let q = supabase.from('markets').select('id,name,address,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))').eq('is_active', true).order('name').limit(200); if (params.stateId) q = q.eq('settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('settlements.local_governments.id', params.lgaId); return q; })(),
     ]);
     const firstError = priceResult.error || productResult.error || marketResult.error;
@@ -71,8 +72,8 @@ export default function SearchScreen() {
     } else {
       setObservations((priceResult.data ?? []) as unknown as Observation[]);
       setProducts((productResult.data ?? []) as unknown as Product[]);
-      setProductOffset(200);
-      setHasMoreProducts((productResult.count ?? 0) > 200);
+      setProductOffset(1000);
+      setHasMoreProducts((productResult.count ?? 0) > 1000);
       setMarkets((marketResult.data ?? []) as unknown as Market[]);
     }
     setLoading(false); setRefreshing(false);
@@ -84,7 +85,7 @@ export default function SearchScreen() {
     if (!supabase || loadingMoreProducts || !hasMoreProducts) return;
     setLoadingMoreProducts(true);
     const { data, count, error: pageError } = await supabase.from('products')
-      .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit,attributes)', { count: 'exact' })
+      .select('id,name,description,image_url,product_categories!inner(name,slug,image_url),product_variants(id,variant_name,pack_quantity,pack_unit,attributes,image_url)', { count: 'exact' })
       .eq('is_active', true).order('name').range(productOffset, productOffset + 199);
     if (pageError) setError(pageError.message);
     else {
@@ -100,7 +101,7 @@ export default function SearchScreen() {
     const m = row.markets?.settlements;
     return !needle || [row.product_variants?.products?.name,row.product_variants?.variant_name,row.markets?.name,m?.name,m?.local_governments?.name,m?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
   }), [observations, needle]);
-  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).flatMap(v => [v.variant_name,String(v.attributes?.brand ?? v.attributes?.variety ?? '')])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
+  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).flatMap(v => [v.variant_name,String(v.attributes?.brand_label ?? v.attributes?.brand ?? v.attributes?.variety ?? '')])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
   const filteredMarkets = useMemo(() => markets.filter((m) => !needle || [m.name,m.address,m.settlements?.name,m.settlements?.local_governments?.name,m.settlements?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle)), [markets, needle]);
 
   return (
@@ -143,7 +144,7 @@ export default function SearchScreen() {
         }))}
         {tab === 'products' && (filteredProducts.length === 0 ? <View style={s.empty}><Text style={s.stateTitle}>No matching products</Text><Text style={s.copy}>Try a different product name or category.</Text></View> : filteredProducts.map((p) =>
           <View key={p.id} style={s.card}>
-            <View style={s.productHeader}><View style={s.productMark}><Text style={s.productMarkText}>◈</Text></View><View style={s.productHeading}><Text style={s.product}>{p.name}</Text><Text style={s.category}>{p.product_categories.name}</Text></View></View>
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id } })} style={s.productHeader}>{(p.image_url || p.product_categories?.image_url) ? <Image source={{ uri: p.image_url || p.product_categories.image_url || undefined }} style={s.productPhoto} resizeMode="contain" /> : <View style={s.productMark}><Text style={s.productMarkText}>◈</Text></View>}<View style={s.productHeading}><Text style={s.product}>{p.name}</Text><Text style={s.category}>{p.product_categories.name} · View brands and sizes ↗</Text></View></Pressable>
             {!!p.description && <Text style={s.description}>{p.description}</Text>}
             {(() => {
               const allVariants = p.product_variants ?? [];
@@ -155,7 +156,7 @@ export default function SearchScreen() {
               return <>
                 {!!brands.length && <View style={s.selectionGroup}>
                   <Text style={s.selectionLabel}>Choose brand or variety</Text>
-                  <View style={s.variantWrap}>{brands.map(brand => <Pressable key={brand} onPress={() => { setBrandSelections(old => ({...old,[p.id]:brand})); setVariantSelections(old => ({...old,[p.id]:''})); }} style={[s.variantChip, selectedBrand === brand && s.variantChipActive]}><Text style={[s.variantChipText, selectedBrand === brand && s.variantChipTextActive]}>{brand}</Text></Pressable>)}</View>
+                  <View style={s.variantWrap}>{brands.map(brand => { const sample = branded.find(v => String(v.attributes?.brand ?? v.attributes?.variety) === brand); const label = String(sample?.attributes?.brand_label ?? brand); return <Pressable key={brand} onPress={() => { setBrandSelections(old => ({...old,[p.id]:brand})); setVariantSelections(old => ({...old,[p.id]:''})); }} style={[s.variantChip, selectedBrand === brand && s.variantChipActive]}><Text style={[s.variantChipText, selectedBrand === brand && s.variantChipTextActive]}>{label}</Text></Pressable>; })}</View>
                 </View>}
                 {!!sizeOptions.length && <View style={s.selectionGroup}>
                   <Text style={s.selectionLabel}>Choose size / pack</Text>
@@ -225,6 +226,7 @@ const s = StyleSheet.create({
   date: { color: '#78847B', fontSize: 9 },
   source: { color: '#78847B', fontSize: 9, marginTop: 2 },
   productHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  productPhoto: { width: 62, height: 62, borderRadius: 12, backgroundColor: '#F8FAF8', borderWidth: 1, borderColor: '#E6ECE7' },
   productMark: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#E8F3EC', alignItems: 'center', justifyContent: 'center' },
   productMarkText: { color: '#105B38', fontSize: 22, fontWeight: '900' },
   productHeading: { flex: 1, gap: 3 },
