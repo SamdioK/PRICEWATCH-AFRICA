@@ -100,7 +100,7 @@ export default function SearchScreen() {
     const m = row.markets?.settlements;
     return !needle || [row.product_variants?.products?.name,row.product_variants?.variant_name,row.markets?.name,m?.name,m?.local_governments?.name,m?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
   }), [observations, needle]);
-  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).flatMap(v => [v.variant_name,String(v.attributes?.brand ?? '')])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
+  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).flatMap(v => [v.variant_name,String(v.attributes?.brand ?? v.attributes?.variety ?? '')])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
   const filteredMarkets = useMemo(() => markets.filter((m) => !needle || [m.name,m.address,m.settlements?.name,m.settlements?.local_governments?.name,m.settlements?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle)), [markets, needle]);
 
   return (
