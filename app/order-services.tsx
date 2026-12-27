@@ -1,3 +1,4 @@
+import CountryPhoneInput from '@/components/CountryPhoneInput';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -197,7 +198,7 @@ export default function OrderServicesScreen() {
       <Modal visible={!!orderListing} transparent animationType="slide" onRequestClose={() => setOrderListing(null)}>
         <View style={s.modalShade}><View style={s.modalCard}><View style={s.headingRow}><Text style={s.sectionTitle}>Delivery details</Text><Pressable onPress={() => setOrderListing(null)}><Text style={s.close}>✕</Text></Pressable></View><Text style={s.sub}>{orderListing?.title} · {orderListing?.service_provider_profiles?.business_name}</Text>
           <TextInput value={recipientName} onChangeText={setRecipientName} placeholder="Recipient's full name" style={s.field}/>
-          <TextInput value={recipientPhone} onChangeText={setRecipientPhone} placeholder="Phone number" keyboardType="phone-pad" style={s.field}/>
+          <CountryPhoneInput value={recipientPhone} onChange={setRecipientPhone}/>
           <TextInput value={quantity} onChangeText={setQuantity} placeholder="Quantity" keyboardType="decimal-pad" style={s.field}/>
           <TextInput value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="Full delivery address, town and landmark" multiline style={[s.field,s.multiline]}/>
           <TextInput value={notes} onChangeText={setNotes} placeholder="Additional instructions (optional)" multiline style={[s.field,s.multiline]}/>
