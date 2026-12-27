@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleS
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
+import { isSpecificCatalogueVariant } from '@/lib/catalogue';
 
 type Tab = 'prices' | 'products' | 'markets';
 type Observation = {
@@ -144,10 +145,10 @@ export default function SearchScreen() {
         }))}
         {tab === 'products' && (filteredProducts.length === 0 ? <View style={s.empty}><Text style={s.stateTitle}>No matching products</Text><Text style={s.copy}>Try a different product name or category.</Text></View> : filteredProducts.map((p) =>
           <View key={p.id} style={s.card}>
-            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id } })} style={s.productHeader}>{(p.image_url || p.product_categories?.image_url) ? <Image source={{ uri: p.image_url || p.product_categories.image_url || undefined }} style={s.productPhoto} resizeMode="contain" /> : <View style={s.productMark}><Text style={s.productMarkText}>◈</Text></View>}<View style={s.productHeading}><Text style={s.product}>{p.name}</Text><Text style={s.category}>{p.product_categories.name} · View brands and sizes ↗</Text></View></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id } })} style={s.productHeader}>{p.image_url ? <Image source={{ uri: p.image_url }} style={s.productPhoto} resizeMode="contain" /> : <View style={s.productMark}><Text style={s.productMarkText}>◈</Text></View>}<View style={s.productHeading}><Text style={s.product}>{p.name}</Text><Text style={s.category}>{p.product_categories.name} · View brands and sizes ↗</Text></View></Pressable>
             {!!p.description && <Text style={s.description}>{p.description}</Text>}
             {(() => {
-              const allVariants = p.product_variants ?? [];
+              const allVariants = (p.product_variants ?? []).filter(isSpecificCatalogueVariant);
               const branded = allVariants.filter(v => typeof (v.attributes?.brand ?? v.attributes?.variety) === 'string' && !!(v.attributes?.brand ?? v.attributes?.variety));
               const brands = [...new Set(branded.map(v => String(v.attributes?.brand ?? v.attributes?.variety)))].sort();
               const selectedBrand = brandSelections[p.id] ?? '';
@@ -165,6 +166,7 @@ export default function SearchScreen() {
                     return <Pressable key={v.id} onPress={() => setVariantSelections(old => ({...old,[p.id]:v.id}))} style={[s.variantChip, selectedVariant === v.id && s.variantChipActive]}><Text style={[s.variantChipText, selectedVariant === v.id && s.variantChipTextActive]}>{label}</Text></Pressable>;
                   })}</View>
                 </View>}
+                {!sizeOptions.length && <Text style={s.description}>Exact brand and pack details are being verified. Generic size labels are hidden until confirmed.</Text>}
               </>;
             })()}
             <Text style={s.noPrice}>No published price yet</Text>
