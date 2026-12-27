@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
-type Category = { id: string; name: string; slug: string; description: string | null };
+type Category = { id: string; name: string; slug: string; description: string | null; image_url: string | null };
 type HomeStats = { products: number; markets: number; observations: number; states: number; localGovernments: number };
 type GeoOption = { id: string; name: string };
 
@@ -67,7 +67,7 @@ export default function HomeScreen() {
     if (refresh) setRefreshing(true);
     try {
       const [categoryResult, productResult, marketResult, observationResult, stateResult, lgaCountResult] = await Promise.all([
-        supabase.from('product_categories').select('id,name,slug,description').eq('is_active', true).order('sort_order'),
+        supabase.from('product_categories').select('id,name,slug,description,image_url').eq('is_active', true).order('sort_order'),
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
         (() => { let q = supabase.from('markets').select('id,settlements!inner(local_governments!inner(state_id))', { count: 'exact', head: true }).eq('is_active', true); if (selectedState) q = q.eq('settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('settlements.local_governments.id', selectedLga); return q; })(),
         (() => { let q = supabase.from('price_observations').select('id,markets!inner(settlements!inner(local_governments!inner(state_id)))', { count: 'exact', head: true }).eq('is_current', true); if (selectedState) q = q.eq('markets.settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('markets.settlements.local_governments.id', selectedLga); return q; })(),
@@ -254,7 +254,7 @@ export default function HomeScreen() {
           <View style={styles.categoryGrid}>
             {categories.map((category, index) => (
               <Pressable key={category.id} accessibilityRole="button" onPress={() => openSearch({ category: category.slug })} style={styles.categoryCard}>
-                <ImageBackground source={{ uri: categoryPhotos[category.slug] }} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
+                <ImageBackground source={{ uri: category.image_url || categoryPhotos[category.slug] || categoryPhotos['food-staples'] }} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
                   <View style={styles.categoryPhotoBadge}><Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text></View>
                 </ImageBackground>
                 <Text style={styles.categoryName} numberOfLines={2}>{category.name}</Text>
