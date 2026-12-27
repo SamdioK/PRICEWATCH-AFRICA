@@ -24,6 +24,7 @@ export default function ProfileScreen(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [canInvite,setCanInvite]=useState(false);
+ const [canManageCatalogue,setCanManageCatalogue]=useState(false);
  const [drawerOpen,setDrawerOpen]=useState(false);
  const [professionSearch,setProfessionSearch]=useState('');
  const [professions,setProfessions]=useState<Profession[]>([]);
@@ -40,14 +41,15 @@ export default function ProfileScreen(){
   if(!current){setProfile(null);setLoading(false);return;}
   const [{data:row,error:profileError},{data:roles},{data:professionRows,error:professionError}] = await Promise.all([
    supabase.from('user_profiles').select('display_name,phone_e164,avatar_path,biometric_fingerprint_enabled,biometric_face_enabled,created_at,profession_id').eq('user_id',current.id).maybeSingle(),
-   supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin']),
+   supabase.from('user_role_assignments').select('role').eq('user_id',current.id).in('role',['admin','platform_admin','catalogue_admin']),
    supabase.from('professions').select('id,name').eq('is_active',true).order('sort_order')
   ]);
   setProfessions(professionRows??[]);
   if(profileError)setError(profileError.message);
   if(professionError)setError((current)=>current||'The profession directory could not be loaded: '+professionError.message);
   setProfile(row as ProfileData|null);
-  setCanInvite(Boolean(roles?.length));
+  setCanInvite(Boolean(roles?.some((item:any)=>['admin','platform_admin'].includes(item.role))));
+  setCanManageCatalogue(Boolean(roles?.some((item:any)=>item.role==='catalogue_admin')));
   if(row?.avatar_path){const {data}=supabase.storage.from(BUCKET).getPublicUrl(row.avatar_path);setAvatarUrl(data.publicUrl);}
   else setAvatarUrl(null);
   setLoading(false);
@@ -209,7 +211,7 @@ export default function ProfileScreen(){
     <ActionTile icon="navigate-circle-outline" color={theme.colors.green} title="Live GPS Location" subtitle="Manage your private device location" onPress={()=>router.push('/location')}/>
     {canInvite&&<ActionTile icon="person-add" color={theme.colors.gold} title="Invite a User" subtitle="Invite a new PRICEWATCH member" onPress={()=>router.push('/invite-user')}/>}
     {canInvite&&<ActionTile icon="map" color={theme.colors.purple} title="Consented Live Locations" subtitle="View members sharing GPS" onPress={()=>router.push('/admin-locations')}/>}
-    <ActionTile icon="images" color={theme.colors.green} title="Catalogue Enrichment" subtitle="Review product images and brands" onPress={()=>router.push('/catalogue-enrichment')}/>
+    {canManageCatalogue&&<ActionTile icon="images" color={theme.colors.green} title="Catalogue Enrichment" subtitle="Review product images and brands" onPress={()=>router.push('/catalogue-enrichment')}/>}
    </View>}
 
    {user&&<View style={s.lowerGrid}>
