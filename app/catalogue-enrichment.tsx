@@ -19,11 +19,14 @@ export default function CatalogueEnrichmentScreen(){
   if(!supabase){setLoading(false);return;}
   const {data:{user}}=await supabase.auth.getUser();
   if(!user){setMessage('Sign in with the authorised catalogue account.');setLoading(false);return;}
-  const {data:roles,error}=await supabase.from('user_role_assignments').select('role').eq('user_id',user.id).eq('role','catalogue_admin');
-  if(error||!roles?.length){setMessage('This account is not authorised to manage catalogue enrichment.');setLoading(false);return;}
-  setAuthorized(true);
-  try{const data=await invoke('catalogue-enrichment-review',{action:'list'});setItems(data.candidates||[]);}
-  catch(e){setMessage(e instanceof Error?e.message:'Could not load the review queue.');}
+  try{
+   const data=await invoke('catalogue-enrichment-review',{action:'list'});
+   setItems(data.candidates||[]);
+   setAuthorized(true);
+  }catch(e){
+   const reason=e instanceof Error?e.message:'Could not load the review queue.';
+   setMessage(reason.includes('403')||reason.toLowerCase().includes('permission')?'This account is not authorised to manage catalogue enrichment.':reason);
+  }
   setLoading(false);
  },[]);
  useEffect(()=>{void load();},[load]);
