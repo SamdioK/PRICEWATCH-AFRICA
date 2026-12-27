@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleShe
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/constants/theme';
+import { isSpecificCatalogueVariant } from '@/lib/catalogue';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
 type Variant = { id: string; variant_name: string; pack_quantity: number; pack_unit: string; attributes: Record<string, unknown> | null };
@@ -52,7 +53,7 @@ export default function ReportScreen() {
   }, []);
 
   const selectedProduct = products.find((item) => item.id === selectedProductId);
-  const productVariants = selectedProduct?.product_variants ?? [];
+  const productVariants = (selectedProduct?.product_variants ?? []).filter(isSpecificCatalogueVariant);
   const brandOptions = [...new Set(productVariants.map(v => v.attributes?.brand ?? v.attributes?.variety).filter((v): v is string => typeof v === 'string' && !!v))].sort();
   const getBrandLabel = (brand: string) => String(productVariants.find(v => (v.attributes?.brand ?? v.attributes?.variety) === brand)?.attributes?.brand_label ?? brand);
   const selectedBrandLabel = selectedBrand ? getBrandLabel(selectedBrand) : '';
@@ -60,7 +61,7 @@ export default function ReportScreen() {
   const selectedVariant = productVariants.find((item) => item.id === variantId);
   const selectedMarket = markets.find((item) => item.id === marketId);
   const choices: Choice[] = picker === 'product'
-    ? products.map(item => ({ id: item.id, label: item.name, detail: `${item.product_variants.length} pack/size options` }))
+    ? products.map(item => ({ id: item.id, label: item.name, detail: `${item.product_variants.filter(isSpecificCatalogueVariant).length} verified pack options` }))
     : picker === 'brand'
       ? brandOptions.map(brand => ({ id: brand, label: getBrandLabel(brand), detail: `Choose ${getBrandLabel(brand)}` }))
       : picker === 'variant'
