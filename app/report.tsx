@@ -5,15 +5,18 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/constants/theme';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 
-type Variant = { id: string; variant_name: string; pack_quantity: number; pack_unit: string; products: { name: string } };
+type Variant = { id: string; variant_name: string; pack_quantity: number; pack_unit: string; attributes: Record<string, unknown> | null };
+type Product = { id: string; name: string; product_variants: Variant[] };
 type Market = { id: string; name: string; settlements: { name: string; local_governments: { name: string; states: { name: string } } } };
 type Choice = { id: string; label: string; detail: string };
 
 export default function ReportScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ stateId?: string; lgaId?: string }>();
-  const [variants, setVariants] = useState<Variant[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [markets, setMarkets] = useState<Market[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const [selectedBrand, setSelectedBrand] = useState('');
   const [variantId, setVariantId] = useState('');
   const [marketId, setMarketId] = useState('');
   const [price, setPrice] = useState('');
@@ -21,7 +24,7 @@ export default function ReportScreen() {
   const [seller, setSeller] = useState('');
   const [notes, setNotes] = useState('');
   const [evidence, setEvidence] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [picker, setPicker] = useState<'product' | 'market' | null>(null);
+  const [picker, setPicker] = useState<'product' | 'brand' | 'variant' | 'market' | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -33,13 +36,13 @@ export default function ReportScreen() {
       if (!supabase) { setLoading(false); return; }
       const [{ data: authData }, variantsResult, marketsResult] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from('product_variants').select('id,variant_name,pack_quantity,pack_unit,products!inner(name,is_active)').eq('is_active', true).eq('products.is_active', true).order('variant_name'),
+        supabase.from('products').select('id,name,product_variants!inner(id,variant_name,pack_quantity,pack_unit,attributes,is_active)').eq('is_active', true).eq('product_variants.is_active', true).order('name'),
         (() => { let q = supabase.from('markets').select('id,name,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))').eq('is_active', true).order('name'); if (params.stateId) q = q.eq('settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('settlements.local_governments.id', params.lgaId); return q; })(),
       ]);
       if (!active) return;
       setUserId(authData.user?.id ?? null);
       if (variantsResult.error) setError(variantsResult.error.message);
-      else setVariants((variantsResult.data ?? []) as unknown as Variant[]);
+      else setProducts((variantsResult.data ?? []) as unknown as Product[]);
       if (marketsResult.error) setError((current) => current ? current + '\n' + marketsResult.error!.message : marketsResult.error!.message);
       else setMarkets((marketsResult.data ?? []) as unknown as Market[]);
       setLoading(false);
@@ -48,11 +51,19 @@ export default function ReportScreen() {
     return () => { active = false; };
   }, []);
 
-  const selectedVariant = variants.find((item) => item.id === variantId);
+  const selectedProduct = products.find((item) => item.id === selectedProductId);
+  const productVariants = selectedProduct?.product_variants ?? [];
+  const brandOptions = [...new Set(productVariants.map(v => v.attributes?.brand).filter((v): v is string => typeof v === 'string' && !!v))].sort();
+  const sizeOptions = brandOptions.length ? productVariants.filter(v => v.attributes?.brand === selectedBrand) : productVariants;
+  const selectedVariant = productVariants.find((item) => item.id === variantId);
   const selectedMarket = markets.find((item) => item.id === marketId);
   const choices: Choice[] = picker === 'product'
-    ? variants.map((item) => ({ id: item.id, label: item.products.name, detail: `${item.variant_name} · ${item.pack_quantity} ${item.pack_unit}` }))
-    : markets.map((item) => ({ id: item.id, label: item.name, detail: `${item.settlements.name}, ${item.settlements.local_governments.name}, ${item.settlements.local_governments.states.name}` }));
+    ? products.map(item => ({ id: item.id, label: item.name, detail: `${item.product_variants.length} pack/size options` }))
+    : picker === 'brand'
+      ? brandOptions.map(brand => ({ id: brand, label: brand, detail: `Choose ${brand}` }))
+      : picker === 'variant'
+        ? sizeOptions.map(item => ({ id: item.id, label: brandOptions.length ? item.variant_name.replace(String(item.attributes?.brand) + ' — ', '') : item.variant_name, detail: `${item.pack_quantity} ${item.pack_unit}` }))
+        : markets.map((item) => ({ id: item.id, label: item.name, detail: `${item.settlements.name}, ${item.settlements.local_governments.name}, ${item.settlements.local_governments.states.name}` }));
 
   async function chooseEvidence() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -77,8 +88,8 @@ export default function ReportScreen() {
       return;
     }
     const amount = Number(price.replace(/,/g, '').trim());
-    if (!variantId || !marketId) {
-      Alert.alert('Select product and market', 'Choose the exact product variant and the market where you observed the price.');
+    if (!selectedProductId || !variantId || !marketId) {
+      Alert.alert('Select product and market', 'Choose the primary product, its brand/variety when available, its exact size/pack, and the market where you observed the price.');
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -146,9 +157,19 @@ export default function ReportScreen() {
         : <>
           {!userId && <View style={s.notice}><Text style={s.noticeTitle}>Sign in to submit a report</Text><Text style={s.copy}>Your report must be associated with your PRICEWATCH account.</Text><Pressable style={s.secondaryButton} onPress={() => router.push('/auth')}><Text style={s.secondaryText}>Sign in or create account</Text></Pressable></View>}
           <View style={s.field}>
-            <Text style={s.label}>Product and exact variant</Text>
-            <Pressable style={s.select} onPress={() => setPicker('product')} disabled={!variants.length}>
-              <Text style={selectedVariant ? s.selectValue : s.placeholder}>{selectedVariant ? `${selectedVariant.products.name} — ${selectedVariant.variant_name}` : variants.length ? 'Choose a product and pack size' : 'Product catalogue is not populated yet'}</Text><Text style={s.chevron}>⌄</Text>
+            <Text style={s.label}>Primary product</Text>
+            <Pressable style={s.select} onPress={() => setPicker('product')} disabled={!products.length}>
+              <Text style={selectedProduct ? s.selectValue : s.placeholder}>{selectedProduct?.name ?? (products.length ? 'Choose a product' : 'Product catalogue is not populated yet')}</Text><Text style={s.chevron}>⌄</Text>
+            </Pressable>
+          </View>
+          {!!selectedProduct && !!brandOptions.length && <View style={s.field}>
+            <Text style={s.label}>Brand or variety</Text>
+            <Pressable style={s.select} onPress={() => setPicker('brand')}><Text style={selectedBrand ? s.selectValue : s.placeholder}>{selectedBrand || 'Choose a brand or variety'}</Text><Text style={s.chevron}>⌄</Text></Pressable>
+          </View>}
+          {!!selectedProduct && <View style={s.field}>
+            <Text style={s.label}>Size / pack</Text>
+            <Pressable style={s.select} onPress={() => setPicker('variant')} disabled={brandOptions.length > 0 && !selectedBrand}>
+              <Text style={selectedVariant ? s.selectValue : s.placeholder}>{selectedVariant ? selectedVariant.variant_name.replace((String(selectedVariant.attributes?.brand ?? '') + ' — '), '') : 'Choose the exact size or pack'}</Text><Text style={s.chevron}>⌄</Text>
             </Pressable>
           </View>
           <View style={s.field}>
@@ -157,7 +178,7 @@ export default function ReportScreen() {
               <Text style={selectedMarket ? s.selectValue : s.placeholder}>{selectedMarket ? `${selectedMarket.name}, ${selectedMarket.settlements.name}` : markets.length ? 'Choose a market' : 'No active markets have been configured yet'}</Text><Text style={s.chevron}>⌄</Text>
             </Pressable>
           </View>
-          {(!variants.length || !markets.length) && <View style={s.notice}><Text style={s.noticeTitle}>Reporting setup is incomplete</Text><Text style={s.copy}>The database currently has no active product variants or market locations. An administrator must configure these records before reports can be submitted. We have not inserted sample prices or invented market names.</Text></View>}
+          {(!products.length || !markets.length) && <View style={s.notice}><Text style={s.noticeTitle}>Reporting setup is incomplete</Text><Text style={s.copy}>The database currently has no active catalogue products or market locations. An administrator must configure these records before reports can be submitted. We have not inserted sample prices or invented market names.</Text></View>}
           <View style={s.field}>
             <Text style={s.label}>Observed price (₦)</Text>
             <TextInput value={price} onChangeText={setPrice} placeholder="Enter the amount" placeholderTextColor={theme.colors.muted} keyboardType="decimal-pad" style={s.input} />
@@ -184,7 +205,7 @@ export default function ReportScreen() {
             <Text style={s.copy}>Images are uploaded to private PRICEWATCH storage, not kept as the source of truth on this device.</Text>
           </View>
           {!!error && <Text style={s.error}>{error}</Text>}
-          <Pressable disabled={saving || !variants.length || !markets.length} style={[s.button, (saving || !variants.length || !markets.length) && s.buttonDisabled]} onPress={submit}>
+          <Pressable disabled={saving || !variants.length || !markets.length} style={[s.button, (saving || !products.length || !markets.length) && s.buttonDisabled]} onPress={submit}>
             {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={s.buttonText}>Submit price report</Text>}
           </Pressable>
         </>}
@@ -193,9 +214,18 @@ export default function ReportScreen() {
       <Modal visible={picker !== null} transparent animationType="slide" onRequestClose={() => setPicker(null)}>
         <View style={s.modalBackdrop}>
           <View style={s.modalCard}>
-            <View style={s.modalHeader}><Text style={s.modalTitle}>{picker === 'product' ? 'Choose product variant' : 'Choose market'}</Text><Pressable onPress={() => setPicker(null)}><Text style={s.close}>Close</Text></Pressable></View>
+            <View style={s.modalHeader}><Text style={s.modalTitle}>{picker === 'product' ? 'Choose primary product' : picker === 'brand' ? 'Choose brand or variety' : picker === 'variant' ? 'Choose size / pack' : 'Choose market'}</Text><Pressable onPress={() => setPicker(null)}><Text style={s.close}>Close</Text></Pressable></View>
             <ScrollView>
-              {choices.map((choice) => <Pressable key={choice.id} style={s.choice} onPress={() => { if (picker === 'product') setVariantId(choice.id); else setMarketId(choice.id); setPicker(null); }}><Text style={s.choiceTitle}>{choice.label}</Text><Text style={s.choiceDetail}>{choice.detail}</Text></Pressable>)}
+              {choices.map((choice) => <Pressable key={choice.id} style={s.choice} onPress={() => {
+                if (picker === 'product') {
+                  const product = products.find(item => item.id === choice.id);
+                  setSelectedProductId(choice.id); setSelectedBrand(''); setVariantId('');
+                  const brands = [...new Set((product?.product_variants ?? []).map(v => v.attributes?.brand).filter((v): v is string => typeof v === 'string' && !!v))];
+                  setPicker(brands.length ? 'brand' : 'variant');
+                } else if (picker === 'brand') { setSelectedBrand(choice.id); setVariantId(''); setPicker('variant'); }
+                else if (picker === 'variant') { setVariantId(choice.id); setPicker(null); }
+                else { setMarketId(choice.id); setPicker(null); }
+              }}><Text style={s.choiceTitle}>{choice.label}</Text><Text style={s.choiceDetail}>{choice.detail}</Text></Pressable>)}
               {!choices.length && <Text style={s.copy}>No options are available yet.</Text>}
             </ScrollView>
           </View>
