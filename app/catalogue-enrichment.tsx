@@ -11,7 +11,7 @@ export default function CatalogueEnrichmentScreen(){
  const [items,setItems]=useState<Candidate[]>([]);
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState('Review sourced product images and brand matches before applying them.');
- const [offset,setOffset]=useState(0);
+ const [after,setAfter]=useState<string|undefined>(undefined);
  const [authorized,setAuthorized]=useState(false);
  const [loading,setLoading]=useState(true);
  const invoke=async(name:string,body:any)=>{if(!supabase)throw new Error('PRICEWATCH connection is unavailable');const {data,error}=await supabase.functions.invoke(name,{body});if(error)throw error;if(data?.error)throw new Error(data.error);return data;};
@@ -33,9 +33,9 @@ export default function CatalogueEnrichmentScreen(){
  async function scanBatch(){
   setBusy(true);setMessage('Searching verified catalogue sources…');
   try{
-   const data=await invoke('catalogue-enrichment',{action:'scan',offset,limit:10});
-   setOffset(data.next_offset??offset+10);
-   setMessage('Scanned '+data.scanned+' products and staged '+data.candidates_added+' new source matches. Review each match below.');
+   const data=await invoke('catalogue-enrichment',{action:'scan',after,limit:10});
+   setAfter(data.next_after??undefined);
+   setMessage('Scanned '+data.scanned+' products and staged '+data.candidates_added+' source matches. Review each match below.');
    const queued=await invoke('catalogue-enrichment-review',{action:'list'});setItems(queued.candidates||[]);
   }catch(e){setMessage(e instanceof Error?e.message:'The scan could not be completed.');}
   finally{setBusy(false);}
