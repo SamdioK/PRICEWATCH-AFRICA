@@ -15,7 +15,7 @@ type Observation = {
 type Product = {
   id: string; name: string; description: string | null;
   product_categories: { name: string; slug: string };
-  product_variants: { id: string; variant_name: string; pack_quantity: number; pack_unit: string }[];
+  product_variants: { id: string; variant_name: string; pack_quantity: number; pack_unit: string; attributes: Record<string, unknown> | null }[];
 };
 type Market = {
   id: string; name: string; address: string | null;
@@ -40,6 +40,8 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [observations, setObservations] = useState<Observation[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [brandSelections, setBrandSelections] = useState<Record<string, string>>({});
+  const [variantSelections, setVariantSelections] = useState<Record<string, string>>({});
   const [markets, setMarkets] = useState<Market[]>([]);
   const [productOffset, setProductOffset] = useState(0);
   const [hasMoreProducts, setHasMoreProducts] = useState(false);
@@ -58,7 +60,7 @@ export default function SearchScreen() {
     const [priceResult, productResult, marketResult] = await Promise.all([
       (() => { let q = supabase.from('price_observations').select('id,price_amount,currency_code,price_type,observed_at,verification_status,product_variants!inner(variant_name,pack_quantity,pack_unit,products!inner(name)),markets!inner(name,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))),price_reports(seller_label)').eq('is_current', true).order('observed_at', { ascending: false }).limit(100); if (params.stateId) q = q.eq('markets.settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('markets.settlements.local_governments.id', params.lgaId); return q; })(),
       supabase.from('products')
-        .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit)', { count: 'exact' })
+        .select('id,name,description,product_categories!inner(name,slug),product_variants(id,variant_name,pack_quantity,pack_unit,attributes)', { count: 'exact' })
         .eq('is_active', true).order('name').range(0, 199),
       (() => { let q = supabase.from('markets').select('id,name,address,settlements!inner(name,local_governments!inner(id,name,state_id,states!inner(name)))').eq('is_active', true).order('name').limit(200); if (params.stateId) q = q.eq('settlements.local_governments.state_id', params.stateId); if (params.lgaId) q = q.eq('settlements.local_governments.id', params.lgaId); return q; })(),
     ]);
@@ -98,7 +100,7 @@ export default function SearchScreen() {
     const m = row.markets?.settlements;
     return !needle || [row.product_variants?.products?.name,row.product_variants?.variant_name,row.markets?.name,m?.name,m?.local_governments?.name,m?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
   }), [observations, needle]);
-  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).map(v => v.variant_name)].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
+  const filteredProducts = useMemo(() => products.filter((p) => (!categorySlug || p.product_categories?.slug === categorySlug) && (!needle || [p.name,p.description,p.product_categories?.name,...(p.product_variants ?? []).flatMap(v => [v.variant_name,String(v.attributes?.brand ?? '')])].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle))), [products, needle, categorySlug]);
   const filteredMarkets = useMemo(() => markets.filter((m) => !needle || [m.name,m.address,m.settlements?.name,m.settlements?.local_governments?.name,m.settlements?.local_governments?.states?.name].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle)), [markets, needle]);
 
   return (
@@ -143,7 +145,27 @@ export default function SearchScreen() {
           <View key={p.id} style={s.card}>
             <View style={s.productHeader}><View style={s.productMark}><Text style={s.productMarkText}>◈</Text></View><View style={s.productHeading}><Text style={s.product}>{p.name}</Text><Text style={s.category}>{p.product_categories.name}</Text></View></View>
             {!!p.description && <Text style={s.description}>{p.description}</Text>}
-            <View style={s.variantWrap}>{(p.product_variants ?? []).map(v => <View key={v.id} style={s.variantChip}><Text style={s.variantChipText}>{v.variant_name}</Text></View>)}</View>
+            {(() => {
+              const allVariants = p.product_variants ?? [];
+              const branded = allVariants.filter(v => typeof v.attributes?.brand === 'string' && !!v.attributes.brand);
+              const brands = [...new Set(branded.map(v => String(v.attributes?.brand)))].sort();
+              const selectedBrand = brandSelections[p.id] ?? brands[0] ?? '';
+              const sizeOptions = brands.length ? branded.filter(v => String(v.attributes?.brand) === selectedBrand) : allVariants;
+              const selectedVariant = variantSelections[p.id] ?? '';
+              return <>
+                {!!brands.length && <View style={s.selectionGroup}>
+                  <Text style={s.selectionLabel}>Choose brand or variety</Text>
+                  <View style={s.variantWrap}>{brands.map(brand => <Pressable key={brand} onPress={() => { setBrandSelections(old => ({...old,[p.id]:brand})); setVariantSelections(old => ({...old,[p.id]:''})); }} style={[s.variantChip, selectedBrand === brand && s.variantChipActive]}><Text style={[s.variantChipText, selectedBrand === brand && s.variantChipTextActive]}>{brand}</Text></Pressable>)}</View>
+                </View>}
+                {!!sizeOptions.length && <View style={s.selectionGroup}>
+                  <Text style={s.selectionLabel}>Choose size / pack</Text>
+                  <View style={s.variantWrap}>{sizeOptions.map(v => {
+                    const label = brands.length ? v.variant_name.replace(String(v.attributes?.brand) + ' — ', '') : v.variant_name;
+                    return <Pressable key={v.id} onPress={() => setVariantSelections(old => ({...old,[p.id]:v.id}))} style={[s.variantChip, selectedVariant === v.id && s.variantChipActive]}><Text style={[s.variantChipText, selectedVariant === v.id && s.variantChipTextActive]}>{label}</Text></Pressable>;
+                  })}</View>
+                </View>}
+              </>;
+            })()}
             <Text style={s.noPrice}>No published price yet</Text>
           </View>
         ))}
@@ -211,6 +233,10 @@ const s = StyleSheet.create({
   variantWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   variantChip: { borderRadius: 8, backgroundColor: '#F1EAF7', paddingHorizontal: 8, paddingVertical: 5 },
   variantChipText: { color: '#6416A8', fontSize: 9, fontWeight: '800' },
+  selectionGroup: { gap: 5, marginTop: 4 },
+  selectionLabel: { color: '#78847B', fontSize: 9, fontWeight: '900' },
+  variantChipActive: { backgroundColor: '#105B38' },
+  variantChipTextActive: { color: '#FFFFFF' },
   noPrice: { color: '#89948C', fontSize: 9, fontStyle: 'italic', marginTop: 3 },
   marketCard: { flexDirection: 'row', alignItems: 'center', gap: 11, backgroundColor: '#FFFFFF', borderRadius: 15, borderWidth: 1, borderColor: '#E1E7E1', padding: 13 },
   marketMark: { width: 39, height: 39, borderRadius: 12, backgroundColor: '#F1EAF7', alignItems: 'center', justifyContent: 'center' },
