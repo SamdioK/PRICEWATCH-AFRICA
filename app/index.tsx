@@ -76,10 +76,10 @@ export default function HomeScreen() {
       const [categoryResult, productResult, marketResult, observationResult, stateResult, lgaCountResult] = await Promise.all([
         supabase.from('product_categories').select('id,name,slug,description,image_url').eq('is_active', true).order('sort_order'),
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
-        (() => { let q = supabase.from('markets').select('id,settlements!inner(local_governments!inner(state_id))', { count: 'exact', head: true }).eq('is_active', true); if (selectedState) q = q.eq('settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('settlements.local_governments.id', selectedLga); return q; })(),
-        (() => { let q = supabase.from('price_observations').select('id,markets!inner(settlements!inner(local_governments!inner(state_id)))', { count: 'exact', head: true }).eq('is_current', true); if (selectedState) q = q.eq('markets.settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('markets.settlements.local_governments.id', selectedLga); return q; })(),
+        (() => { let q = supabase.from('markets').select('id,settlements!inner(local_governments!inner(state_id,states!inner(country_id)))', { count: 'exact', head: true }).eq('is_active', true); if (selectedCountryId) q = q.eq('settlements.local_governments.states.country_id', selectedCountryId); if (selectedState) q = q.eq('settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('settlements.local_governments.id', selectedLga); return q; })(),
+        (() => { let q = supabase.from('price_observations').select('id,markets!inner(settlements!inner(local_governments!inner(state_id,states!inner(country_id))))', { count: 'exact', head: true }).eq('is_current', true); if (selectedCountryId) q = q.eq('markets.settlements.local_governments.states.country_id', selectedCountryId); if (selectedState) q = q.eq('markets.settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('markets.settlements.local_governments.id', selectedLga); return q; })(),
         (() => { let q = supabase.from('states').select('id,name').eq('is_active', true).order('name'); if (selectedCountryId) q = q.eq('country_id', selectedCountryId); return q; })(),
-        supabase.from('local_governments').select('id', { count: 'exact', head: true }).eq('is_active', true),
+        supabase.from('local_governments').select('id,states!inner(country_id)', { count: 'exact', head: true }).eq('is_active', true).eq('states.country_id', selectedCountryId || ''),
       ]);
       if (categoryResult.error) throw categoryResult.error;
       if (productResult.error) throw productResult.error;
@@ -128,6 +128,11 @@ export default function HomeScreen() {
       .then(({ data }) => { if (active) setLgas(data ?? []); });
     return () => { active = false; };
   }, [selectedState]);
+
+  useEffect(() => {
+    const selected = countries.find(item=>item.iso2===selectedCountryCode);
+    if(selected && selected.id!==selectedCountryId)setSelectedCountryId(selected.id);
+  }, [countries,selectedCountryCode,selectedCountryId]);
 
   useEffect(() => {
     if (!supabase) return;
