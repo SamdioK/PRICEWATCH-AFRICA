@@ -54,13 +54,15 @@ export default function ReportScreen() {
   const selectedProduct = products.find((item) => item.id === selectedProductId);
   const productVariants = selectedProduct?.product_variants ?? [];
   const brandOptions = [...new Set(productVariants.map(v => v.attributes?.brand ?? v.attributes?.variety).filter((v): v is string => typeof v === 'string' && !!v))].sort();
+  const getBrandLabel = (brand: string) => String(productVariants.find(v => (v.attributes?.brand ?? v.attributes?.variety) === brand)?.attributes?.brand_label ?? brand);
+  const selectedBrandLabel = selectedBrand ? getBrandLabel(selectedBrand) : '';
   const sizeOptions = brandOptions.length ? productVariants.filter(v => (v.attributes?.brand ?? v.attributes?.variety) === selectedBrand) : productVariants;
   const selectedVariant = productVariants.find((item) => item.id === variantId);
   const selectedMarket = markets.find((item) => item.id === marketId);
   const choices: Choice[] = picker === 'product'
     ? products.map(item => ({ id: item.id, label: item.name, detail: `${item.product_variants.length} pack/size options` }))
     : picker === 'brand'
-      ? brandOptions.map(brand => ({ id: brand, label: brand, detail: `Choose ${brand}` }))
+      ? brandOptions.map(brand => ({ id: brand, label: getBrandLabel(brand), detail: `Choose ${getBrandLabel(brand)}` }))
       : picker === 'variant'
         ? sizeOptions.map(item => ({ id: item.id, label: brandOptions.length ? item.variant_name.replace(String(item.attributes?.brand ?? item.attributes?.variety) + ' — ', '') : item.variant_name, detail: `${item.pack_quantity} ${item.pack_unit}` }))
         : markets.map((item) => ({ id: item.id, label: item.name, detail: `${item.settlements.name}, ${item.settlements.local_governments.name}, ${item.settlements.local_governments.states.name}` }));
@@ -164,7 +166,7 @@ export default function ReportScreen() {
           </View>
           {!!selectedProduct && !!brandOptions.length && <View style={s.field}>
             <Text style={s.label}>Brand or variety</Text>
-            <Pressable style={s.select} onPress={() => setPicker('brand')}><Text style={selectedBrand ? s.selectValue : s.placeholder}>{selectedBrand || 'Choose a brand or variety'}</Text><Text style={s.chevron}>⌄</Text></Pressable>
+            <Pressable style={s.select} onPress={() => setPicker('brand')}><Text style={selectedBrand ? s.selectValue : s.placeholder}>{selectedBrandLabel || 'Choose a brand or variety'}</Text><Text style={s.chevron}>⌄</Text></Pressable>
           </View>}
           {!!selectedProduct && <View style={s.field}>
             <Text style={s.label}>Size / pack</Text>
