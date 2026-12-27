@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { theme } from '@/constants/theme';
+import { isSpecificCatalogueVariant } from '@/lib/catalogue';
 
 type Variant = {
   id: string;
@@ -60,7 +61,7 @@ export default function ProductDetailScreen() {
     return () => { alive = false; };
   }, [id]);
 
-  const variants = useMemo(() => (product?.product_variants ?? []).filter(v => v), [product]);
+  const variants = useMemo(() => (product?.product_variants ?? []).filter(isSpecificCatalogueVariant), [product]);
   const brands = useMemo(() => {
     const map = new Map<string, { key: string; label: string; image: string | null }>();
     variants.forEach(v => {
@@ -75,7 +76,7 @@ export default function ProductDetailScreen() {
     : variants, [variants, brands.length, brandKey]);
   const selectedVariant = variants.find(v => v.id === variantId) ?? null;
   const selectedBrand = brands.find(b => b.key === brandKey) ?? null;
-  const heroImage = selectedVariant?.image_url || selectedBrand?.image || product?.image_url || product?.product_categories?.image_url;
+  const heroImage = selectedVariant?.image_url || selectedBrand?.image || product?.image_url || null;
 
   const chooseVariant = async (variant: Variant) => {
     setVariantId(variant.id);
@@ -121,7 +122,7 @@ export default function ProductDetailScreen() {
         <View style={s.sectionHead}><Text style={s.sectionTitle}>Choose size / pack</Text><Text style={s.step}>{brands.length ? 'STEP 2' : 'STEP 1'}</Text></View>
         {brands.length > 0 && !brandKey
           ? <Text style={s.hint}>Select a brand above to see its available sizes.</Text>
-          : <View style={s.sizeList}>
+          : sizeOptions.length ? <View style={s.sizeList}>
             {sizeOptions.map(variant => {
               const sizeLabel = variant.variant_name.replace(String(variant.attributes?.brand ?? variant.attributes?.variety ?? '') + ' — ', '');
               return <Pressable key={variant.id} onPress={() => void chooseVariant(variant)} style={[s.sizeOption, variantId === variant.id && s.sizeOptionActive]}>
@@ -129,7 +130,7 @@ export default function ProductDetailScreen() {
                 <Feather name={variantId === variant.id ? 'check-circle' : 'circle'} size={18} color={variantId === variant.id ? '#16784A' : '#AAB5AC'} />
               </Pressable>;
             })}
-          </View>}
+          </View> : <View style={s.empty}><Feather name="info" size={22} color="#8B6B31" /><Text style={s.emptyTitle}>Exact brand and pack details are being verified</Text><Text style={s.hint}>We are not showing generic size labels as real products. This item will become selectable for price reporting and seller listings when its physical pack details are confirmed.</Text></View>}
 
         {!!selectedVariant && <>
           <View style={s.sectionHead}><Text style={s.sectionTitle}>Available sellers</Text><Text style={s.step}>STEP 3</Text></View>
