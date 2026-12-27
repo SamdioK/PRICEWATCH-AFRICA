@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ImageBackground, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
+import NavigationDrawer from '@/components/NavigationDrawer';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
@@ -56,6 +57,7 @@ export default function HomeScreen() {
   const [selectedLga, setSelectedLga] = useState<string | null>(null);
   const [locationPicker, setLocationPicker] = useState<'state' | 'lga' | null>(null);
   const [locationSearch, setLocationSearch] = useState('');
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const loadDashboard = useCallback(async (refresh = false) => {
     if (!supabase) {
@@ -183,9 +185,7 @@ export default function HomeScreen() {
               <Text style={styles.brandSub}>MARKET PRICE INTELLIGENCE</Text>
             </View>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Open account" onPress={() => open('/profile')} style={styles.avatarButton}>
-            <Text style={styles.avatarMark}>◎</Text>
-          </Pressable>
+          <View style={styles.topActions}><Pressable accessibilityRole="button" accessibilityLabel="Open navigation menu" onPress={() => setDrawerOpen(true)} style={styles.avatarButton}><Feather name="menu" size={22} color="#105B38" /></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Open account" onPress={() => open('/profile')} style={styles.avatarButton}><Ionicons name="person-circle-outline" size={24} color="#105B38" /></Pressable></View>
         </View>
 
         <View style={styles.locationRow}>
@@ -304,14 +304,15 @@ export default function HomeScreen() {
         <View style={styles.locationModalShade}><View style={styles.locationModal}><View style={styles.locationModalHead}><View><Text style={styles.sectionTitle}>{locationPicker === 'state' ? 'Choose a state or FCT' : 'Choose a local government'}</Text><Text style={styles.sectionSub}>{locationPicker === 'state' ? 'Your directory will be limited to this state' : 'Showing LGAs in the selected state'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close location selector" onPress={() => setLocationPicker(null)} style={styles.modalCloseButton}><Feather name="x" size={18} color="#6416A8" /></Pressable></View><View style={styles.locationSearchBox}><Feather name="search" size={17} color="#16784A" /><TextInput value={locationSearch} onChangeText={setLocationSearch} placeholder={locationPicker === 'state' ? 'Search state or FCT' : 'Search local government'} placeholderTextColor="#89948C" style={styles.locationSearchInput} /></View><ScrollView style={{ maxHeight: 430 }} keyboardShouldPersistTaps="handled">{locationOptions.map(item => <Pressable key={item.id} style={styles.locationOption} onPress={() => { if (locationPicker === 'state') { setSelectedState(item.id); setSelectedLga(null); void saveLocation(item.id, null); } else { setSelectedLga(item.id); void saveLocation(selectedState, item.id); } setLocationSearch(''); setLocationPicker(null); }}><Text style={styles.locationOptionText}>{item.name}</Text>{((locationPicker === 'state' && item.id === selectedState) || (locationPicker === 'lga' && item.id === selectedLga)) ? <Feather name="check-circle" size={18} color="#16784A" /> : <Feather name="chevron-right" size={18} color="#8B6B31" />}</Pressable>)}{locationOptions.length === 0 && <Text style={styles.emptyBody}>No matching locations found.</Text>}</ScrollView></View></View>
       </Modal>
 
-      <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 5) }]}>
-        <View style={styles.navItem}><Text style={styles.navActiveIcon}>⌂</Text><Text style={styles.navActiveLabel}>Home</Text></View>
-        <Pressable style={styles.navItem} onPress={() => open('/search')}><Text style={styles.navIcon}>⌕</Text><Text style={styles.navLabel}>Markets</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => open('/order-services')}><Text style={styles.navIcon}>▣</Text><Text style={styles.navLabel}>Order</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => open('/report')}><Text style={styles.navPlus}>＋</Text><Text style={styles.navLabel}>Report</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => open('/trends')}><Text style={styles.navIcon}>⌁</Text><Text style={styles.navLabel}>Trends</Text></Pressable>
-        <Pressable style={styles.navItem} onPress={() => open('/profile')}><Text style={styles.navIcon}>○</Text><Text style={styles.navLabel}>Account</Text></Pressable>
+      <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) + 9 }]}>
+        <View style={styles.navItem}><Ionicons name="home" size={22} color={theme.colors.gold}/><Text style={styles.navActiveLabel}>Home</Text></View>
+        <Pressable style={styles.navItem} onPress={() => open('/search')}><Ionicons name="storefront-outline" size={22} color="#FFFFFF"/><Text style={styles.navLabel}>Markets</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/order-services')}><Ionicons name="cube-outline" size={22} color="#FFFFFF"/><Text style={styles.navLabel}>Order</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/search')}><Ionicons name="search-outline" size={22} color="#FFFFFF"/><Text style={styles.navLabel}>Search</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/trends')}><Ionicons name="pulse-outline" size={22} color="#FFFFFF"/><Text style={styles.navLabel}>Alerts</Text></Pressable>
+        <Pressable style={styles.navItem} onPress={() => open('/profile')}><Ionicons name="person-outline" size={22} color="#FFFFFF"/><Text style={styles.navLabel}>Account</Text></Pressable>
       </View>
+      <NavigationDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} onNavigate={(route) => { setDrawerOpen(false); open(route); }} />
     </View>
   );
 }
@@ -320,6 +321,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F4F6F3' },
   content: { paddingHorizontal: 18, gap: 20 },
   topBar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandMark: { width: 42, height: 42, borderRadius: 13, backgroundColor: '#105B38', borderBottomWidth: 3, borderBottomColor: '#D69B2D', alignItems: 'center', justifyContent: 'center' },
   brandMarkText: { color: '#FFFFFF', fontSize: 25, fontWeight: '900' },
@@ -448,11 +450,11 @@ const styles = StyleSheet.create({
   dataMessage: { color: '#A15C21', fontSize: 10, lineHeight: 15 },
   footerLink: { alignSelf: 'center', paddingVertical: 8 },
   footer: { color: '#87938B', textAlign: 'center', fontSize: 8, fontWeight: '800', letterSpacing: 0.8, marginTop: 1 },
-  bottomNav: { minHeight: 64, paddingTop: 7, paddingHorizontal: 8, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E1E7E1' },
+  bottomNav: { minHeight: 68, paddingTop: 9, paddingHorizontal: 7, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#07532F', borderTopWidth: 3, borderTopColor: '#D69B2D' },
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  navIcon: { color: '#7D8981', fontSize: 23, lineHeight: 25 },
-  navActiveIcon: { color: '#16784A', fontSize: 24, lineHeight: 25, fontWeight: '900' },
-  navPlus: { color: '#6416A8', fontSize: 27, lineHeight: 25, fontWeight: '700' },
-  navLabel: { color: '#7D8981', fontSize: 8, fontWeight: '700' },
-  navActiveLabel: { color: '#16784A', fontSize: 8, fontWeight: '900' },
+  navIcon: { color: '#FFFFFF', fontSize: 23, lineHeight: 25 },
+  navActiveIcon: { color: '#FFC928', fontSize: 24, lineHeight: 25, fontWeight: '900' },
+  navPlus: { color: '#FFC928', fontSize: 27, lineHeight: 25, fontWeight: '700' },
+  navLabel: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
+  navActiveLabel: { color: '#FFC928', fontSize: 9, fontWeight: '900' },
 });
