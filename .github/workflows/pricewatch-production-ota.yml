@@ -1,0 +1,54 @@
+name: PRICEWATCH Production OTA Update
+
+on:
+  push:
+    branches:
+      - feature/catalogue-500-products
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'constants/**'
+      - 'hooks/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - 'app.json'
+      - 'eas.json'
+      - 'tsconfig.json'
+      - '.github/workflows/pricewatch-production-ota.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: pricewatch-production-ota
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Validate and publish OTA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: TypeScript validation
+        run: yarn typecheck
+
+      - name: Publish to production update channel
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repository secret is not configured."
+            exit 1
+          fi
+          npx --yes eas-cli update --channel production --message "PRICEWATCH catalogue images, navigation and account UI" --non-interactive
