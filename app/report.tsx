@@ -173,7 +173,7 @@ export default function ReportScreen() {
             <Pressable style={s.select} onPress={() => setPicker('variant')} disabled={brandOptions.length > 0 && !selectedBrand}>
               <Text style={selectedVariant ? s.selectValue : s.placeholder}>{selectedVariant ? selectedVariant.variant_name.replace((String(selectedVariant.attributes?.brand ?? selectedVariant.attributes?.variety ?? '') + ' — '), '') : 'Choose the exact size or pack'}</Text><Text style={s.chevron}>⌄</Text>
             </Pressable>
-          </View>
+          </View>}
           <View style={s.field}>
             <Text style={s.label}>Market where observed</Text>
             <Pressable style={s.select} onPress={() => setPicker('market')} disabled={!markets.length}>
