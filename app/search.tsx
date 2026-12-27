@@ -147,10 +147,10 @@ export default function SearchScreen() {
             {!!p.description && <Text style={s.description}>{p.description}</Text>}
             {(() => {
               const allVariants = p.product_variants ?? [];
-              const branded = allVariants.filter(v => typeof v.attributes?.brand === 'string' && !!v.attributes.brand);
-              const brands = [...new Set(branded.map(v => String(v.attributes?.brand)))].sort();
+              const branded = allVariants.filter(v => typeof (v.attributes?.brand ?? v.attributes?.variety) === 'string' && !!(v.attributes?.brand ?? v.attributes?.variety));
+              const brands = [...new Set(branded.map(v => String(v.attributes?.brand ?? v.attributes?.variety)))].sort();
               const selectedBrand = brandSelections[p.id] ?? brands[0] ?? '';
-              const sizeOptions = brands.length ? branded.filter(v => String(v.attributes?.brand) === selectedBrand) : allVariants;
+              const sizeOptions = brands.length ? branded.filter(v => String(v.attributes?.brand ?? v.attributes?.variety) === selectedBrand) : allVariants;
               const selectedVariant = variantSelections[p.id] ?? '';
               return <>
                 {!!brands.length && <View style={s.selectionGroup}>
@@ -160,7 +160,7 @@ export default function SearchScreen() {
                 {!!sizeOptions.length && <View style={s.selectionGroup}>
                   <Text style={s.selectionLabel}>Choose size / pack</Text>
                   <View style={s.variantWrap}>{sizeOptions.map(v => {
-                    const label = brands.length ? v.variant_name.replace(String(v.attributes?.brand) + ' — ', '') : v.variant_name;
+                    const label = brands.length ? v.variant_name.replace(String(v.attributes?.brand ?? v.attributes?.variety) + ' — ', '') : v.variant_name;
                     return <Pressable key={v.id} onPress={() => setVariantSelections(old => ({...old,[p.id]:v.id}))} style={[s.variantChip, selectedVariant === v.id && s.variantChipActive]}><Text style={[s.variantChipText, selectedVariant === v.id && s.variantChipTextActive]}>{label}</Text></Pressable>;
                   })}</View>
                 </View>}
