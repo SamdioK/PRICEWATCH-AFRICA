@@ -9,7 +9,8 @@ import { supabase } from '@/lib/supabase';
 
 type Category = { id: string; name: string; slug: string; description: string | null; image_url: string | null };
 type HomeStats = { products: number; markets: number; observations: number; states: number; localGovernments: number };
-type GeoOption = { id: string; name: string };
+type GeoOption = { id: string; name: string; flag_emoji?: string | null; calling_code?: string | null };
+type CountryOption = { id: string; iso2: string; name: string; flag_emoji: string | null; calling_code: string | null };
 
 const categoryPhotos: Record<string, string> = {
   'food-staples': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=640&auto=format&fit=crop',
@@ -52,11 +53,14 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
+  const [countries, setCountries] = useState<CountryOption[]>([]);
+  const [selectedCountryCode, setSelectedCountryCode] = useState('NG');
+  const [selectedCountryId, setSelectedCountryId] = useState<string | null>(null);
   const [states, setStates] = useState<GeoOption[]>([]);
   const [lgas, setLgas] = useState<GeoOption[]>([]);
   const [selectedState, setSelectedState] = useState<string | null>(null);
   const [selectedLga, setSelectedLga] = useState<string | null>(null);
-  const [locationPicker, setLocationPicker] = useState<'state' | 'lga' | null>(null);
+  const [locationPicker, setLocationPicker] = useState<'country' | 'state' | 'lga' | null>(null);
   const [locationSearch, setLocationSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -74,7 +78,7 @@ export default function HomeScreen() {
         supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
         (() => { let q = supabase.from('markets').select('id,settlements!inner(local_governments!inner(state_id))', { count: 'exact', head: true }).eq('is_active', true); if (selectedState) q = q.eq('settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('settlements.local_governments.id', selectedLga); return q; })(),
         (() => { let q = supabase.from('price_observations').select('id,markets!inner(settlements!inner(local_governments!inner(state_id)))', { count: 'exact', head: true }).eq('is_current', true); if (selectedState) q = q.eq('markets.settlements.local_governments.state_id', selectedState); if (selectedLga) q = q.eq('markets.settlements.local_governments.id', selectedLga); return q; })(),
-        supabase.from('states').select('id,name').eq('is_active', true).order('name'),
+        (() => { let q = supabase.from('states').select('id,name').eq('is_active', true).order('name'); if (selectedCountryId) q = q.eq('country_id', selectedCountryId); return q; })(),
         supabase.from('local_governments').select('id', { count: 'exact', head: true }).eq('is_active', true),
       ]);
       if (categoryResult.error) throw categoryResult.error;
@@ -85,7 +89,7 @@ export default function HomeScreen() {
       if (lgaCountResult.error) throw lgaCountResult.error;
       setCategories(categoryResult.data ?? []);
       setStates(stateResult.data ?? []);
-      setSelectedState(previous => previous || stateResult.data?.find(item => item.name === 'Benue')?.id || null);
+      setSelectedState(previous => previous || stateResult.data?.find(item => item.name === 'Benue')?.id || stateResult.data?.[0]?.id || null);
       setStats({
         products: productResult.count ?? 0,
         markets: marketResult.count ?? 0,
@@ -100,9 +104,22 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedState, selectedLga]);
+  }, [selectedState, selectedLga, selectedCountryId]);
 
   useEffect(() => { void loadDashboard(); }, [loadDashboard]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void supabase.from('countries').select('id,iso2,name,flag_emoji,calling_code').eq('is_active',true).order('name').then(({data,error}) => {
+      if (!active) return;
+      if (error) { setDataMessage('Country directory could not be loaded: '+error.message); return; }
+      const rows=(data??[]) as CountryOption[];setCountries(rows);
+      const preferred=rows.find(x=>x.iso2==='NG')||rows[0];
+      if(preferred){setSelectedCountryCode(preferred.iso2);setSelectedCountryId(preferred.id);}
+    });
+    return ()=>{active=false;};
+  }, []);
 
   useEffect(() => {
     if (!supabase || !selectedState) { setLgas([]); return; }
@@ -118,16 +135,17 @@ export default function HomeScreen() {
     void (async () => {
       const { data: { user } } = await supabase!.auth.getUser();
       if (!user || !active) return;
-      const { data } = await supabase!.from('user_profiles').select('preferred_state_id,preferred_local_government_id').eq('user_id', user.id).maybeSingle();
-      if (active && data?.preferred_state_id) {
-        setSelectedState(data.preferred_state_id);
+      const { data } = await supabase!.from('user_profiles').select('preferred_country_code,preferred_state_id,preferred_local_government_id').eq('user_id', user.id).maybeSingle();
+      if (active && data) {
+        if(data.preferred_country_code)setSelectedCountryCode(data.preferred_country_code);
+        setSelectedState(data.preferred_state_id||null);
         setSelectedLga(data.preferred_local_government_id);
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [countries]);
 
-  const saveLocation = async (stateId: string | null, lgaId: string | null) => {
+  const saveLocation = async (countryCode: string, stateId: string | null, lgaId: string | null) => {
     if (!supabase) {
       setDataMessage('Your location selection is available for this session, but account saving is unavailable.');
       return false;
@@ -147,7 +165,7 @@ export default function HomeScreen() {
         .from('user_profiles')
         .upsert({
           user_id: user.id,
-          preferred_country_code: 'NG',
+          preferred_country_code: countryCode,
           preferred_state_id: stateId,
           preferred_local_government_id: lgaId,
         }, { onConflict: 'user_id' })
@@ -169,7 +187,8 @@ export default function HomeScreen() {
 
   const open = (route: string) => { const scoped = ['/search', '/order-services', '/report', '/trends'].includes(route); router.push((scoped ? { pathname: route, params: { ...(selectedState ? { stateId: selectedState } : {}), ...(selectedLga ? { lgaId: selectedLga } : {}) } } : route) as never); };
   const openSearch = (extra: Record<string, string> = {}) => router.push({ pathname: '/search', params: { ...extra, ...(selectedState ? { stateId: selectedState } : {}), ...(selectedLga ? { lgaId: selectedLga } : {}) } } as never);
-  const locationOptions = (locationPicker === 'state' ? states : lgas).filter(item => item.name.toLocaleLowerCase().includes(locationSearch.trim().toLocaleLowerCase()));
+  const selectedCountry = countries.find(item => item.iso2 === selectedCountryCode);
+  const locationOptions: GeoOption[] = (locationPicker === 'country' ? countries.map(item=>({id:item.id,name:item.name,flag_emoji:item.flag_emoji,calling_code:item.calling_code})) : locationPicker === 'state' ? states : lgas).filter(item => item.name.toLocaleLowerCase().includes(locationSearch.trim().toLocaleLowerCase()) || (item.calling_code||'').includes(locationSearch.trim()));
 
   return (
     <View style={styles.screen}>
@@ -194,7 +213,7 @@ export default function HomeScreen() {
             <Text style={styles.kicker}>NIGERIA MARKET DIRECTORY</Text>
             <Text style={styles.locationTitle}>The market made clearer</Text>
           </View>
-          <View style={styles.locationPill}><Text style={styles.pin}>⌖</Text><Text style={styles.locationText}>{states.find(item => item.id === selectedState)?.name || 'Nigeria'}</Text></View>
+          <Pressable onPress={()=>{setLocationSearch('');setLocationPicker('country');}} style={styles.locationPill}><Text style={styles.pin}>{selectedCountry?.flag_emoji||'🌍'}</Text><Text style={styles.locationText}>{selectedCountry?.name||'Choose country'} ▾</Text></Pressable>
         </View>
 
         <Pressable accessibilityRole="button" onPress={() => openSearch()} style={styles.searchBar}>
@@ -302,7 +321,7 @@ export default function HomeScreen() {
       </ScrollView>
 
       <Modal visible={!!locationPicker} transparent animationType="slide" onRequestClose={() => setLocationPicker(null)}>
-        <View style={styles.locationModalShade}><View style={styles.locationModal}><View style={styles.locationModalHead}><View><Text style={styles.sectionTitle}>{locationPicker === 'state' ? 'Choose a state or FCT' : 'Choose a local government'}</Text><Text style={styles.sectionSub}>{locationPicker === 'state' ? 'Your directory will be limited to this state' : 'Showing LGAs in the selected state'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close location selector" onPress={() => setLocationPicker(null)} style={styles.modalCloseButton}><Feather name="x" size={18} color="#6416A8" /></Pressable></View><View style={styles.locationSearchBox}><Feather name="search" size={17} color="#16784A" /><TextInput value={locationSearch} onChangeText={setLocationSearch} placeholder={locationPicker === 'state' ? 'Search state or FCT' : 'Search local government'} placeholderTextColor="#89948C" style={styles.locationSearchInput} /></View><ScrollView style={{ maxHeight: 430 }} keyboardShouldPersistTaps="handled">{locationOptions.map(item => <Pressable key={item.id} style={styles.locationOption} onPress={() => { if (locationPicker === 'state') { setSelectedState(item.id); setSelectedLga(null); void saveLocation(item.id, null); } else { setSelectedLga(item.id); void saveLocation(selectedState, item.id); } setLocationSearch(''); setLocationPicker(null); }}><Text style={styles.locationOptionText}>{item.name}</Text>{((locationPicker === 'state' && item.id === selectedState) || (locationPicker === 'lga' && item.id === selectedLga)) ? <Feather name="check-circle" size={18} color="#16784A" /> : <Feather name="chevron-right" size={18} color="#8B6B31" />}</Pressable>)}{locationOptions.length === 0 && <Text style={styles.emptyBody}>No matching locations found.</Text>}</ScrollView></View></View>
+        <View style={styles.locationModalShade}><View style={styles.locationModal}><View style={styles.locationModalHead}><View><Text style={styles.sectionTitle}>{locationPicker === 'country' ? 'Choose a country' : locationPicker === 'state' ? 'Choose a state or province' : 'Choose a local government'}</Text><Text style={styles.sectionSub}>{locationPicker === 'country' ? 'Select a country to set your market directory' : locationPicker === 'state' ? 'Showing states and provinces available for this country' : 'Showing local governments in the selected state'}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Close location selector" onPress={() => setLocationPicker(null)} style={styles.modalCloseButton}><Feather name="x" size={18} color="#6416A8" /></Pressable></View><View style={styles.locationSearchBox}><Feather name="search" size={17} color="#16784A" /><TextInput value={locationSearch} onChangeText={setLocationSearch} placeholder={locationPicker === 'country' ? 'Search country or calling code' : locationPicker === 'state' ? 'Search state or province' : 'Search local government'} placeholderTextColor="#89948C" style={styles.locationSearchInput} /></View><ScrollView style={{ maxHeight: 430 }} keyboardShouldPersistTaps="handled">{locationOptions.map(item => <Pressable key={item.id} style={styles.locationOption} onPress={() => { if (locationPicker === 'country') { const chosen=countries.find(country=>country.id===item.id); if(chosen){setSelectedCountryCode(chosen.iso2);setSelectedCountryId(chosen.id);setSelectedState(null);setSelectedLga(null);void saveLocation(chosen.iso2,null,null);} } else if (locationPicker === 'state') { setSelectedState(item.id); setSelectedLga(null); void saveLocation(selectedCountryCode,item.id,null); } else { setSelectedLga(item.id); void saveLocation(selectedCountryCode,selectedState,item.id); } setLocationSearch(''); setLocationPicker(null); }}><Text style={styles.locationOptionText}>{item.flag_emoji ? item.flag_emoji+'  ' : ''}{item.name}{item.calling_code ? '  '+item.calling_code : ''}</Text>{((locationPicker === 'state' && item.id === selectedState) || (locationPicker === 'lga' && item.id === selectedLga)) ? <Feather name="check-circle" size={18} color="#16784A" /> : <Feather name="chevron-right" size={18} color="#8B6B31" />}</Pressable>)}{locationOptions.length === 0 && <Text style={styles.emptyBody}>{locationPicker==='state'&&selectedCountryCode!=='NG'?'A state or province directory has not yet been added for this country. No locations have been invented.':'No matching locations found.'}</Text>}</ScrollView></View></View>
       </Modal>
 
       <View style={[styles.bottomNav, { paddingBottom: Math.max(insets.bottom, 8) + 9 }]}>
