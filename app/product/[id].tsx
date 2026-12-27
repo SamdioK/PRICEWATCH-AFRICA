@@ -138,7 +138,7 @@ export default function ProductDetailScreen() {
             <View style={s.offerTop}><View style={{ flex: 1 }}><Text style={s.seller}>{offer.merchant_profiles?.business_name || 'Registered merchant'}</Text><Text style={s.sellerMeta}>{offer.merchant_profiles?.verification_status === 'verified' ? 'Verified merchant' : 'Merchant listing'}{offer.merchant_profiles?.address ? ' · ' + offer.merchant_profiles.address : ''}</Text></View><Text style={s.price}>{money(Number(offer.price_amount), offer.currency_code)}</Text></View>
             {offer.merchant_profiles?.contact_phone ? <Pressable style={s.buyButton} onPress={() => void Linking.openURL('tel:' + offer.merchant_profiles?.contact_phone)}><Feather name="phone" size={15} color="#FFFFFF" /><Text style={s.buyText}>Contact seller to purchase</Text></Pressable> : <Text style={s.hint}>Seller contact details have not been provided.</Text>}
           </View>)
-          : <View style={s.empty}><Feather name="store" size={22} color="#8B6B31" /><Text style={s.emptyTitle}>No live seller offers for this size yet</Text><Text style={s.hint}>This exact size is in the catalogue, but no merchant has published an available listing. PRICEWATCH will not invent a price or stock status.</Text></View>}
+          : <View style={s.empty}><Feather name="shopping-bag" size={22} color="#8B6B31" /><Text style={s.emptyTitle}>No live seller offers for this size yet</Text><Text style={s.hint}>This exact size is in the catalogue, but no merchant has published an available listing. PRICEWATCH will not invent a price or stock status.</Text></View>}
         </>}
         {!!error && <Text style={s.error}>{error}</Text>}
       </ScrollView>
