@@ -47,6 +47,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [failedCategoryImages, setFailedCategoryImages] = useState<string[]>([]);
   const [stats, setStats] = useState<HomeStats>({ products: 0, markets: 0, observations: 0, states: 0, localGovernments: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -254,7 +255,7 @@ export default function HomeScreen() {
           <View style={styles.categoryGrid}>
             {categories.map((category, index) => (
               <Pressable key={category.id} accessibilityRole="button" onPress={() => openSearch({ category: category.slug })} style={styles.categoryCard}>
-                <ImageBackground source={{ uri: category.image_url || categoryPhotos[category.slug] || categoryPhotos['food-staples'] }} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
+                <ImageBackground source={{ uri: failedCategoryImages.includes(category.id) ? (categoryPhotos[category.slug] || categoryPhotos['food-staples']) : (category.image_url || categoryPhotos[category.slug] || categoryPhotos['food-staples']) }} onError={() => setFailedCategoryImages(previous => previous.includes(category.id) ? previous : [...previous, category.id])} style={styles.categoryPhoto} imageStyle={styles.categoryPhotoImage}>
                   <View style={styles.categoryPhotoBadge}><Text style={styles.categorySymbol}>{categoryMarks[category.slug] ?? '◈'}</Text></View>
                 </ImageBackground>
                 <Text style={styles.categoryName} numberOfLines={2}>{category.name}</Text>
