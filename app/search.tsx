@@ -149,8 +149,8 @@ export default function SearchScreen() {
               const allVariants = p.product_variants ?? [];
               const branded = allVariants.filter(v => typeof (v.attributes?.brand ?? v.attributes?.variety) === 'string' && !!(v.attributes?.brand ?? v.attributes?.variety));
               const brands = [...new Set(branded.map(v => String(v.attributes?.brand ?? v.attributes?.variety)))].sort();
-              const selectedBrand = brandSelections[p.id] ?? brands[0] ?? '';
-              const sizeOptions = brands.length ? branded.filter(v => String(v.attributes?.brand ?? v.attributes?.variety) === selectedBrand) : allVariants;
+              const selectedBrand = brandSelections[p.id] ?? '';
+              const sizeOptions = brands.length ? (selectedBrand ? branded.filter(v => String(v.attributes?.brand ?? v.attributes?.variety) === selectedBrand) : []) : allVariants;
               const selectedVariant = variantSelections[p.id] ?? '';
               return <>
                 {!!brands.length && <View style={s.selectionGroup}>
