@@ -63,6 +63,11 @@ Deno.serve(async (req: Request) => {
     }
     const otpId = typeof result.otp_id === "string" ? result.otp_id : typeof result.id === "string" ? result.id : "";
     if (!otpId) return reply({ error: "The SMS provider did not return a verification reference." }, 502);
+    const { error: requestError } = await db.from("business_phone_otp_requests").insert({
+      otp_id: otpId, user_id: user.id, phone_e164: phone, country_id: countryId,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    if (requestError) return reply({ error: "Could not initialise secure verification. Please request a new code." }, 500);
     return reply({ success: true, otp_id: otpId, message: "Verification code sent. It expires in 10 minutes." });
   }
 
@@ -70,6 +75,11 @@ Deno.serve(async (req: Request) => {
   const code = String(body.code ?? "").trim();
   if (!otpId || otpId.length > 160) return reply({ error: "Request a new verification code before continuing." }, 400);
   if (!/^\d{6}$/.test(code)) return reply({ error: "Enter the six-digit code sent to your phone." }, 400);
+  const { data: pending, error: pendingError } = await db.from("business_phone_otp_requests")
+    .select("otp_id,user_id,phone_e164,country_id,expires_at")
+    .eq("otp_id", otpId).eq("user_id", user.id).eq("phone_e164", phone).eq("country_id", countryId)
+    .gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (pendingError || !pending) return reply({ error: "This verification request is invalid or expired. Request a new code." }, 400);
 
   const response = await fetch("https://api.robase.dev/v1/otp/verify", {
     method: "POST",
@@ -88,6 +98,7 @@ Deno.serve(async (req: Request) => {
     p_country_id: countryId,
   });
   if (saveError) return reply({ error: "The number was verified, but we could not save its verification. Please try again." }, 500);
+  await db.from("business_phone_otp_requests").delete().eq("otp_id", otpId).eq("user_id", user.id);
 
   return reply({ success: true, verified: true, phone, message: "Business phone number verified." });
 });
