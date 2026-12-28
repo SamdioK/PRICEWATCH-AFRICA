@@ -212,6 +212,7 @@ export default function ProfileScreen(){
     {canInvite&&<ActionTile icon="person-add" color={theme.colors.gold} title="Invite a User" subtitle="Invite a new PRICEWATCH member" onPress={()=>router.push('/invite-user')}/>}
     {canInvite&&<ActionTile icon="map" color={theme.colors.purple} title="Consented Live Locations" subtitle="View members sharing GPS" onPress={()=>router.push('/admin-locations')}/>}
     {canManageCatalogue&&<ActionTile icon="images" color={theme.colors.green} title="Catalogue Enrichment" subtitle="Review product images and brands" onPress={()=>router.push('/catalogue-enrichment')}/>}
+    {canManageCatalogue&&<ActionTile icon="shield-checkmark" color={theme.colors.purple} title="Seller Product Review" subtitle="Verify seller product photographs" onPress={()=>router.push('/seller-product-review')}/>}
    </View>}
 
    {user&&<View style={s.lowerGrid}>
