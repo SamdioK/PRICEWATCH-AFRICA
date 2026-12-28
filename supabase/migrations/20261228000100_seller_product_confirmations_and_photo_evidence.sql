@@ -13,8 +13,8 @@ create table if not exists public.seller_product_confirmations (
  reviewed_at timestamptz,
  review_note text,
  created_at timestamptz not null default now(),
- check(length(trim(seller_product_confirmations.seller_photo_path))>0),
- check(length(trim(seller_product_confirmations.seller_attestation))>12)
+ check(length(trim(seller_photo_path))>0),
+ check(length(trim(seller_attestation))>12)
 );
 create index if not exists seller_product_confirmations_owner_idx on public.seller_product_confirmations(seller_user_id,created_at desc);
 create index if not exists seller_product_confirmations_variant_idx on public.seller_product_confirmations(product_variant_id,status);
