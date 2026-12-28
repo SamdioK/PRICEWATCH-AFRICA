@@ -12,7 +12,7 @@ export default function BootExperience() {
     Animated.parallel([
       Animated.timing(fade, { toValue: 1, duration: 850, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.spring(scale, { toValue: 1, friction: 7, tension: 48, useNativeDriver: true }),
-      Animated.timing(progress, { toValue: 1, duration: 4800, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+      Animated.timing(progress, { toValue: 1, duration: 18000, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
       Animated.loop(Animated.timing(spin, { toValue: 1, duration: 1800, easing: Easing.linear, useNativeDriver: true })),
     ]).start();
   }, [fade, scale, progress, spin]);
@@ -23,7 +23,7 @@ export default function BootExperience() {
   return (
     <View style={styles.screen}>
       <View pointerEvents="none" style={styles.topPurple} />
-      <View pointerEvents="none" style={styles.goldSweep} />
+      
       <View pointerEvents="none" style={styles.mapGlow}>
         <Text style={styles.mapDots}>•  •  •  •  •  •  •  •  •</Text>
         <Text style={styles.mapGlyph}>🌍</Text>
@@ -73,21 +73,20 @@ export default function BootExperience() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#03452A', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', paddingHorizontal: 20 },
-  topPurple: { position: 'absolute', top: -100, left: -110, width: 300, height: 210, borderRadius: 120, backgroundColor: '#6416A8', transform: [{ rotate: '-24deg' }] },
-  goldSweep: { position: 'absolute', top: 70, left: -80, width: 330, height: 5, borderRadius: 5, backgroundColor: '#F4C52D', transform: [{ rotate: '-31deg' }] },
+  topPurple: { position: 'absolute', top: -158, left: -55, right: -55, height: 238, borderBottomLeftRadius: 190, borderBottomRightRadius: 190, backgroundColor: '#6416A8', borderBottomWidth: 6, borderBottomColor: '#F4C52D' },
   mapGlow: { position: 'absolute', top: '17%', alignItems: 'center', opacity: 0.13 },
   mapDots: { color: '#B6E56A', fontSize: 24, letterSpacing: 5 },
   mapGlyph: { color: '#B6E56A', fontSize: 120, marginTop: -24 },
   content: { width: '100%', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  logoFrame: { width: 158, height: 158, borderRadius: 38, borderWidth: 3, borderColor: '#F4C52D', backgroundColor: '#07532F', padding: 5, alignItems: 'center', justifyContent: 'center', shadowColor: '#F4C52D', shadowOpacity: 0.38, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 12 },
+  logoFrame: { width: 178, height: 178, borderRadius: 42, backgroundColor: '#07532F', padding: 0, alignItems: 'center', justifyContent: 'center', shadowColor: '#F4C52D', shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 },
   logo: { width: '100%', height: '100%', borderRadius: 30 },
   brand: { color: '#FFFFFF', fontSize: 25, fontWeight: '900', letterSpacing: -0.7, textAlign: 'center', marginTop: 19 },
   brandGold: { color: '#FFD23F' },
   descriptorRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 9, width: '100%', justifyContent: 'center' },
   rule: { width: 24, height: 2, backgroundColor: '#F4C52D', borderRadius: 2 },
   descriptor: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 2.1, textAlign: 'center' },
-  taglinePill: { borderWidth: 1.7, borderColor: '#F4C52D', borderRadius: 30, paddingHorizontal: 19, paddingVertical: 10, marginTop: 17, backgroundColor: 'rgba(0,35,20,0.45)' },
-  tagline: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', fontStyle: 'italic', textAlign: 'center' },
+  taglinePill: { borderWidth: 2, borderColor: '#FFE36B', borderRadius: 30, paddingHorizontal: 24, paddingVertical: 12, marginTop: 17, backgroundColor: '#F4C52D', shadowColor: '#F4C52D', shadowOpacity: 0.24, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  tagline: { color: '#064B2D', fontSize: 16, fontWeight: '900', fontStyle: 'italic', textAlign: 'center' },
   marketVisual: { alignItems: 'center', marginTop: 25, marginBottom: 13 },
   produce: { fontSize: 34, letterSpacing: 1 },
   produceSecond: { fontSize: 26, marginTop: 2 },
@@ -102,5 +101,5 @@ const styles = StyleSheet.create({
   check: { color: '#8EE35A', fontSize: 13, fontWeight: '900' },
   statusText: { color: '#FFFFFF', fontSize: 8, fontWeight: '700' },
   statusDivider: { width: 1, height: 18, backgroundColor: 'rgba(255,255,255,0.35)' },
-  bottomWave: { position: 'absolute', bottom: -78, left: -40, right: -40, height: 145, borderTopWidth: 5, borderTopColor: '#F4C52D', backgroundColor: '#6416A8', borderTopLeftRadius: 100, borderTopRightRadius: 100, transform: [{ rotate: '-2deg' }] },
+  bottomWave: { position: 'absolute', bottom: -108, left: -35, right: -35, height: 158, borderTopWidth: 5, borderTopColor: '#F4C52D', backgroundColor: '#6416A8', borderTopLeftRadius: 180, borderTopRightRadius: 180 },
 });
