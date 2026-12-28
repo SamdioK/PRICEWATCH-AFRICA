@@ -18,6 +18,15 @@ on:
       - 'tsconfig.json'
       - '.github/workflows/pricewatch-production-ota.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Choose where to publish the tested app update'
+        required: true
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
 
 permissions:
   contents: read
@@ -63,6 +72,7 @@ jobs:
       - name: Install dependencies
         run: npm install --no-package-lock
       - name: Publish update to Expo preview channel
+        if: inputs.target == 'preview'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -72,6 +82,7 @@ jobs:
           fi
           npx --yes eas-cli@latest update --channel preview --environment preview --message "PRICEWATCH preview from feature/catalogue-500-products at ${GITHUB_SHA}" --non-interactive
       - name: Publish update to Expo production channel
+        if: inputs.target == 'production'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx --yes eas-cli@latest update --channel production --environment production --message "PRICEWATCH production from feature/catalogue-500-products at ${GITHUB_SHA}" --non-interactive
