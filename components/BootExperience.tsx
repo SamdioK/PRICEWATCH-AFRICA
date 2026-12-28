@@ -1,3 +1,4 @@
+// Branded startup sequence for PRICEWATCH AFRICA.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 
