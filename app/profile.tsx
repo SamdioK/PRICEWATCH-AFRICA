@@ -49,7 +49,7 @@ export default function ProfileScreen(){
   if(professionError)setError((current)=>current||'The profession directory could not be loaded: '+professionError.message);
   setProfile(row as ProfileData|null);
   setCanInvite(Boolean(roles?.some((item:any)=>['admin','platform_admin'].includes(item.role))));
-  setCanManageCatalogue(Boolean(roles?.some((item:any)=>item.role==='catalogue_admin')));
+  setCanManageCatalogue(Boolean(roles?.some((item:any)=>['catalogue_admin','admin','platform_admin'].includes(item.role))));
   if(row?.avatar_path){const {data}=supabase.storage.from(BUCKET).getPublicUrl(row.avatar_path);setAvatarUrl(data.publicUrl);}
   else setAvatarUrl(null);
   setLoading(false);
