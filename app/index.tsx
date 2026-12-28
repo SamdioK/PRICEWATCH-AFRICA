@@ -270,7 +270,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.sectionHeader}>
-          <View><Text style={styles.sectionTitle}>Browse categories</Text><Text style={styles.sectionSub}>Explore the goods people buy every day</Text></View>
+          <View><Text style={styles.sectionTitle}>Browse categories</Text><Text style={styles.sectionSub}>Explore the goods people buy every day</Text><Text style={styles.sectionSub}>Category photos are illustrative; sellers provide photographs of the actual products they carry.</Text></View>
           <Pressable onPress={() => openSearch()}><Text style={styles.textLink}>VIEW ALL  ↗</Text></Pressable>
         </View>
         {loading && categories.length === 0 ? (
