@@ -10,33 +10,37 @@ export default function SellerProductReviewScreen(){
  const router=useRouter();const [rows,setRows]=useState<DisplayRow[]>([]);const [notes,setNotes]=useState<Record<string,string>>({});
  const [loading,setLoading]=useState(true);const [busyId,setBusyId]=useState('');const [error,setError]=useState('');const [authorised,setAuthorised]=useState(false);
  const load=useCallback(async()=>{
-  if(!supabase){setError('PRICEWATCH connection unavailable.');setLoading(false);return;}
+  const client=supabase;
+  if(!client){setError('PRICEWATCH connection unavailable.');setLoading(false);return;}
   setLoading(true);setError('');
-  const {data:{user},error:authError}=await supabase.auth.getUser();
+  const {data:{user},error:authError}=await client.auth.getUser();
   if(authError||!user){setError('Sign in with an authorised catalogue administrator account.');setLoading(false);return;}
-  const {data:roles,error:roleError}=await supabase.from('user_role_assignments').select('role,expires_at').eq('user_id',user.id).in('role',['catalogue_admin','admin','platform_admin']);
+  const {data:roles,error:roleError}=await client.from('user_role_assignments').select('role,expires_at').eq('user_id',user.id).in('role',['catalogue_admin','admin','platform_admin']);
   if(roleError||!roles?.some(r=>(!r.expires_at||new Date(r.expires_at)>new Date()))){setError('This account is not authorised to review seller products.');setLoading(false);return;}
   setAuthorised(true);
-  const {data,error:loadError}=await supabase.from('seller_product_confirmations')
+  const {data,error:loadError}=await client.from('seller_product_confirmations')
    .select('id,provider_id,seller_user_id,product_variant_id,seller_photo_path,seller_confirmed_brand,seller_confirmed_pack,seller_attestation,status,created_at,review_note,product_variants(variant_name,products(name))')
    .eq('status','pending').order('created_at',{ascending:true}).limit(100);
   if(loadError){setError(loadError.message);setRows([]);setLoading(false);return;}
-  const providerIds=[...new Set((data||[]).map(x=>x.provider_id))];
-  const shops=providerIds.length?await supabase.from('service_provider_profiles').select('id,business_name').in('id',providerIds):{data:[],error:null};
-  const shopMap=new Map((shops.data||[]).map(x=>[x.id,x.business_name]));
-  const display=await Promise.all((data||[]).map(async row=>{
-   const {data:photo}=await supabase.storage.from('seller-product-evidence').createSignedUrl(row.seller_photo_path,900);
-   return {...row,photoUrl:photo?.signedUrl||null,shopName:shopMap.get(row.provider_id)||'Registered shop'} as DisplayRow;
+  const pending=(data||[]) as unknown as ReviewRow[];
+  const providerIds=[...new Set(pending.map(x=>x.provider_id))];
+  const shops=providerIds.length?await client.from('service_provider_profiles').select('id,business_name').in('id',providerIds):{data:[],error:null};
+  const shopRows=(shops.data||[]) as unknown as Array<{id:string;business_name:string|null}>;
+  const shopMap=new Map<string,string>(shopRows.map(x=>[x.id,x.business_name||'Registered shop']));
+  const display=await Promise.all(pending.map(async row=>{
+   const {data:photo}=await client.storage.from('seller-product-evidence').createSignedUrl(row.seller_photo_path,900);
+   return {...row,photoUrl:photo?.signedUrl||null,shopName:shopMap.get(row.provider_id)||'Registered shop'};
   }));
   setRows(display);if(shops.error)setError(shops.error.message);setLoading(false);
  },[]);
  useEffect(()=>{void load();},[load]);
  async function decide(row:DisplayRow,decision:'verified'|'rejected'){
-  if(!supabase)return;
+  const client=supabase;
+  if(!client)return;
   const note=notes[row.id]?.trim()||'';
   if(decision==='rejected'&&!note){Alert.alert('Review note required','Explain briefly why this product confirmation is being rejected.');return;}
   setBusyId(row.id);setError('');
-  const {error:reviewError}=await supabase.rpc('review_seller_product_confirmation',{p_confirmation_id:row.id,p_decision:decision,p_review_note:note||null});
+  const {error:reviewError}=await client.rpc('review_seller_product_confirmation',{p_confirmation_id:row.id,p_decision:decision,p_review_note:note||null});
   setBusyId('');
   if(reviewError){setError(reviewError.message);return;}
   setRows(old=>old.filter(x=>x.id!==row.id));
