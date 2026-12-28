@@ -11,7 +11,7 @@ export default function CountryPhoneInput({value,onChange,countryIso2,onCountryC
  const [local,setLocal]=useState('');
  const [open,setOpen]=useState(false);
  const [query,setQuery]=useState('');
- useEffect(()=>{if(!countryIso2)return;const next=PHONE_COUNTRIES.find(x=>x.code===countryIso2);if(next&&next.code!==country.code){setCountry(next);setLocal(current=>{const digitsOnly=digits(current);onChange(digitsOnly?'+'+digits(next.callingCode)+digitsOnly:'');return digitsOnly;});}},[countryIso2]);
+ useEffect(()=>{if(!countryIso2)return;const next=PHONE_COUNTRIES.find(x=>x.code===countryIso2);if(next&&next.code!==country.code){setCountry(next);const digitsOnly=digits(local);setLocal(digitsOnly);onChange(digitsOnly?'+'+digits(next.callingCode)+digitsOnly:'');}},[countryIso2]);
  useEffect(()=>{
   if(!value){setLocal('');return;}
   const normalized='+'+digits(value);
