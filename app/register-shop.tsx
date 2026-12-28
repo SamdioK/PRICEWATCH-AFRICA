@@ -26,6 +26,12 @@ export default function RegisterShopScreen(){
  const [description,setDescription]=useState('');
  const [customDescription,setCustomDescription]=useState('');
  const [phone,setPhone]=useState('');
+ const [otpCode,setOtpCode]=useState('');
+ const [otpSent,setOtpSent]=useState(false);
+ const [phoneVerified,setPhoneVerified]=useState(false);
+ const [verifiedPhone,setVerifiedPhone]=useState('');
+ const [otpBusy,setOtpBusy]=useState(false);
+ const [editingPhone,setEditingPhone]=useState(false);
  const [address,setAddress]=useState('');
  const [providerType,setProviderType]=useState<'shop'|'individual'|'company'|'market_agent'>('shop');
  const [picker,setPicker]=useState<'country'|'state'|'lga'|null>(null);
@@ -51,13 +57,44 @@ export default function RegisterShopScreen(){
   const rows=(countryRows??[]) as Country[];setCountries(rows);
   if(countryError)setError(countryError.message);
   const nigeria=rows.find(x=>x.iso2==='NG')||rows[0];if(nigeria)setCountryId(nigeria.id);
-  const {data:provider}=await supabase.from('service_provider_profiles').select('id,business_name,verification_status,is_active').eq('user_id',user.id).maybeSingle();
-  if(alive){setExisting(provider);setLoading(false);}
+  const {data:provider}=await supabase.from('service_provider_profiles').select('id,business_name,verification_status,is_active,phone_e164,country_id').eq('user_id',user.id).maybeSingle();
+  if(alive){setExisting(provider);if(provider?.country_id)setCountryId(provider.country_id);if(provider?.phone_e164)setPhone(provider.phone_e164);setLoading(false);}
  })();return()=>{alive=false;};},[]);
 
  useEffect(()=>{if(!supabase||!countryId){setStates([]);setLgas([]);setStateId('');setLgaId('');return;}let alive=true;void supabase.from('states').select('id,name').eq('country_id',countryId).eq('is_active',true).order('name').then(({data,error:queryError})=>{if(!alive)return;setStates(data??[]);setStateId('');setLgaId('');if(queryError)setError(queryError.message);});return()=>{alive=false;};},[countryId]);
  useEffect(()=>{if(!supabase||!stateId){setLgas([]);setLgaId('');return;}let alive=true;void supabase.from('local_governments').select('id,name').eq('state_id',stateId).eq('is_active',true).order('name').then(({data,error:queryError})=>{if(!alive)return;setLgas(data??[]);if(queryError)setError(queryError.message);});return()=>{alive=false;};},[stateId]);
 
+ function handlePhoneChange(next:string){
+  if(next!==phone){setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}
+  setPhone(next);
+ }
+ async function sendPhoneOtp(){
+  if(!supabase||!countryId||!/^\\+[1-9]\\d{7,14}$/.test(phone.trim())){Alert.alert('Check phone number','Select a country and enter a valid phone number with its country code.');return;}
+  setOtpBusy(true);setError('');
+  const {data,error:otpError}=await supabase.functions.invoke('business-phone-verification',{body:{action:'send',phone:phone.trim(),country_id:countryId}});
+  setOtpBusy(false);
+  if(otpError||data?.error){setError(data?.error||otpError?.message||'Could not send verification code.');return;}
+  setOtpSent(true);setOtpCode('');
+  Alert.alert('OTP sent','A six-digit verification code has been sent by SMS. Check your messages.');
+ }
+ async function verifyPhoneOtp(){
+  if(!supabase||!otpSent)return;
+  setOtpBusy(true);setError('');
+  const {data,error:otpError}=await supabase.functions.invoke('business-phone-verification',{body:{action:'verify',phone:phone.trim(),country_id:countryId,code:otpCode.trim()}});
+  setOtpBusy(false);
+  if(otpError||data?.error){setError(data?.error||otpError?.message||'Could not verify this phone number.');return;}
+  setPhoneVerified(true);setVerifiedPhone(phone.trim());setOtpSent(false);
+  Alert.alert('Phone verified','This business contact number has been verified successfully.');
+ }
+ async function saveChangedPhone(){
+  if(!supabase||!existing?.id||!phoneVerified||verifiedPhone!==phone.trim()){Alert.alert('Verify the new number','Send and confirm an OTP before changing your business phone.');return;}
+  setSaving(true);setError('');
+  const {error:changeError}=await supabase.from('service_provider_profiles').update({phone_e164:phone.trim(),country_id:countryId}).eq('id',existing.id);
+  setSaving(false);
+  if(changeError){setError(changeError.message);return;}
+  setExisting({...existing,phone_e164:phone.trim(),country_id:countryId});setEditingPhone(false);
+  Alert.alert('Business phone updated','Your new verified business contact number is now saved.');
+ }
  async function useGps(){
   setMapBusy(true);setError('');
   try{
@@ -86,6 +123,7 @@ export default function RegisterShopScreen(){
  async function submit(){
   if(!supabase||!userId)return;
   const finalDescription=description==='Other'?customDescription.trim():description;
+  if(!phoneVerified||verifiedPhone!==phone.trim()){Alert.alert('Verify your business phone','You must verify the registration phone number by SMS before submitting.');return;}
   if(!businessName.trim()||!phone.trim()||!countryId||!stateId||!lgaId||!address.trim()){Alert.alert('Complete the required fields','Enter your business name, phone, country, state, local government and full address.');return;}
   if(description==='Other'&&!customDescription.trim()){Alert.alert('Describe your business','Please enter your business description.');return;}
   setSaving(true);setError('');
@@ -96,7 +134,7 @@ export default function RegisterShopScreen(){
   }).select('id,business_name,verification_status,is_active').single();
   setSaving(false);
   if(saveError){setError(saveError.message);return;}
-  setExisting(data);
+  setExisting({...data,phone_e164:phone.trim(),country_id:countryId});
   Alert.alert('Registration submitted','Your business profile has been saved and is awaiting PRICEWATCH AFRICA verification. It will not appear publicly until approved.');
  }
  const countryName=selectedCountry?.name||'Choose country';
@@ -109,12 +147,13 @@ export default function RegisterShopScreen(){
  return <View style={s.page}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
   <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ Back</Text></Pressable>
   <View style={s.hero}><Text style={s.eyebrow}>JOIN THE SMARTEST COMMERCE NETWORK</Text><Text style={s.title}>Register your business</Text><Text style={s.heroText}>Connect your shop, company or professional services with customers and market opportunities.</Text></View>
-  {existing?<View style={s.statusCard}><Text style={s.statusTitle}>Business profile already registered</Text><Text style={s.business}>{existing.business_name}</Text><Text style={s.status}>Verification status: {existing.verification_status.replaceAll('_',' ')}</Text><Text style={s.muted}>Your public listings remain hidden until PRICEWATCH AFRICA completes its review.</Text><Pressable onPress={()=>router.push('/manage-listings')} style={s.submit}><Text style={s.submitText}>Manage products and services</Text></Pressable></View>
+  {existing?<View style={s.statusCard}><Text style={s.statusTitle}>Business profile already registered</Text><Text style={s.business}>{existing.business_name}</Text><Text style={s.status}>Verification status: {existing.verification_status.replaceAll('_',' ')}</Text><Text style={s.muted}>Business phone: {existing.phone_e164||'Not recorded'}</Text>{!editingPhone?<Pressable onPress={()=>{setEditingPhone(true);setPhone(existing.phone_e164||'');setPhoneVerified(false);setOtpSent(false);setOtpCode('');}} style={s.mapButton}><Feather name="phone" size={17} color="#6416A8"/><Text style={s.mapButtonText}>Change business phone number</Text></Pressable>:<><Text style={s.label}>Country for new business phone</Text><SelectRow label="Country" value={countryName} flag={selectedCountry?.flag_emoji} onPress={()=>{setCountrySearch('');setPicker('country');}}/><Text style={s.label}>New business phone *</Text><CountryPhoneInput value={phone} onChange={handlePhoneChange} countryIso2={selectedCountry?.iso2} onCountryChange={iso=>{const match=countries.find(x=>x.iso2===iso);if(match){setCountryId(match.id);setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}}}/>{!phoneVerified?<View style={s.otpPanel}><Pressable disabled={otpBusy} onPress={()=>void sendPhoneOtp()} style={s.otpButton}><Text style={s.otpButtonText}>{otpBusy?'Please wait…':otpSent?'Resend SMS code':'Send SMS verification code'}</Text></Pressable>{otpSent&&<><TextInput value={otpCode} onChangeText={setOtpCode} keyboardType="number-pad" maxLength={6} placeholder="Enter six-digit OTP" style={s.field}/><Pressable disabled={otpBusy||otpCode.length!==6} onPress={()=>void verifyPhoneOtp()} style={s.otpButton}><Text style={s.otpButtonText}>{otpBusy?'Verifying…':'Verify phone number'}</Text></Pressable></>}</View>:<Text style={s.verified}>✓ New phone number verified</Text>}<Pressable disabled={saving||!phoneVerified||verifiedPhone!==phone.trim()} onPress={()=>void saveChangedPhone()} style={s.submit}><Text style={s.submitText}>{saving?'Saving…':'Save new business phone'}</Text></Pressable><Pressable onPress={()=>setEditingPhone(false)}><Text style={s.cancel}>Cancel phone change</Text></Pressable></>}<Text style={s.muted}>Your public listings remain hidden until PRICEWATCH AFRICA completes its review.</Text><Pressable onPress={()=>router.push('/manage-listings')} style={s.submit}><Text style={s.submitText}>Manage products and services</Text></Pressable></View>
   :<>
    <Text style={s.label}>Business or service name *</Text><TextInput value={businessName} onChangeText={setBusinessName} placeholder="Enter your shop or business name" style={s.field}/>
    <Text style={s.label}>Business type *</Text><View style={s.typeRow}>{([{v:'shop',t:'Shop'},{v:'individual',t:'Individual'},{v:'company',t:'Company'},{v:'market_agent',t:'Market agent'}] as const).map(x=><Pressable key={x.v} onPress={()=>setProviderType(x.v)} style={[s.typeChip,providerType===x.v&&s.typeActive]}><Text style={[s.typeText,providerType===x.v&&s.typeTextActive]}>{x.t}</Text></Pressable>)}</View>
    <SelectRow label="Country" value={countryName} flag={selectedCountry?.flag_emoji} onPress={()=>{setCountrySearch('');setPicker('country');}}/>
-   <Text style={s.label}>Business phone *</Text><CountryPhoneInput value={phone} onChange={setPhone} countryIso2={selectedCountry?.iso2} onCountryChange={iso=>{const match=countries.find(x=>x.iso2===iso);if(match)setCountryId(match.id);}}/>
+   <Text style={s.label}>Business phone *</Text><CountryPhoneInput value={phone} onChange={handlePhoneChange} countryIso2={selectedCountry?.iso2} onCountryChange={iso=>{const match=countries.find(x=>x.iso2===iso);if(match){setCountryId(match.id);setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}}}/>
+   {!phoneVerified?<View style={s.otpPanel}><Text style={s.helper}>Verify that you own this business contact number. Your account login phone will not be changed.</Text><Pressable disabled={otpBusy} onPress={()=>void sendPhoneOtp()} style={s.otpButton}><Text style={s.otpButtonText}>{otpBusy?'Please wait…':otpSent?'Resend SMS code':'Send SMS verification code'}</Text></Pressable>{otpSent&&<><TextInput value={otpCode} onChangeText={setOtpCode} placeholder="Enter six-digit OTP" keyboardType="number-pad" maxLength={6} style={s.field}/><Pressable disabled={otpBusy||otpCode.length!==6} onPress={()=>void verifyPhoneOtp()} style={s.otpButton}><Text style={s.otpButtonText}>{otpBusy?'Verifying…':'Verify phone number'}</Text></Pressable></>}</View>:<Text style={s.verified}>✓ Business phone number verified</Text>}
    <SelectRow label="State / province" value={stateName} onPress={()=>countryId?setPicker('state'):Alert.alert('Choose a country first','Select a country before choosing a state or province.')}/>
    <SelectRow label="Local government / district" value={lgaName} onPress={()=>stateId?setPicker('lga'):Alert.alert('Choose a state first','Select a state or province before choosing a local government or district.')}/>
    <Text style={s.label}>Shop or service address *</Text><TextInput value={address} onChangeText={setAddress} placeholder="Enter street, market, town and nearby landmark" style={[s.field,s.multiline]} multiline/>
@@ -124,7 +163,7 @@ export default function RegisterShopScreen(){
    <View style={s.descriptionGrid}>{DESCRIPTION_OPTIONS.map(item=><Pressable key={item} onPress={()=>{setDescription(item);if(item!=='Other')setCustomDescription('');}} style={[s.descriptionChip,description===item&&s.descriptionActive]}><Text style={[s.descriptionText,description===item&&s.descriptionTextActive]}>{item}</Text></Pressable>)}</View>
    {description==='Other'&&<TextInput value={customDescription} onChangeText={setCustomDescription} placeholder="Describe your business or services" style={[s.field,s.multiline]} multiline/>}
    {!!error&&<Text style={s.error}>{error}</Text>}
-   <Pressable disabled={saving} onPress={()=>void submit()} style={[s.submit,saving&&{opacity:.6}]}><Text style={s.submitText}>{saving?'Submitting…':'Submit for verification'}</Text></Pressable>
+   <Pressable disabled={saving||!phoneVerified||verifiedPhone!==phone.trim()} onPress={()=>void submit()} style={[s.submit,(saving||!phoneVerified||verifiedPhone!==phone.trim())&&{opacity:.6}]}><Text style={s.submitText}>{saving?'Submitting…':'Submit for verification'}</Text></Pressable>
    <Text style={s.disclaimer}>Verification is required before your shop or listings become visible to customers. Do not submit false business information.</Text>
   </>}
  </ScrollView>
@@ -146,7 +185,7 @@ const s=StyleSheet.create({
  select:{backgroundColor:'#fff',borderWidth:1,borderColor:'#DFE7E0',borderRadius:11,padding:11,flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:54},selectValueRow:{flexDirection:'row',alignItems:'center',gap:9,flex:1},selectText:{fontSize:12,color:'#26362C',fontWeight:'800',flex:1},flag:{fontSize:19},chevron:{width:27,height:27,borderRadius:9,backgroundColor:'#105B38',alignItems:'center',justifyContent:'center'},
  mapButton:{backgroundColor:'#F0EAF8',borderRadius:11,padding:13,flexDirection:'row',alignItems:'center',gap:9},mapButtonText:{color:'#6416A8',fontSize:11,fontWeight:'900',flex:1},pinNote:{fontSize:9,color:'#16784A'},
  descriptionGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},descriptionChip:{backgroundColor:'#fff',borderWidth:1,borderColor:'#DFE7E0',borderRadius:17,paddingHorizontal:11,paddingVertical:9},descriptionActive:{backgroundColor:'#6416A8',borderColor:'#6416A8'},descriptionText:{fontSize:10,color:'#536158',fontWeight:'700'},descriptionTextActive:{color:'#fff'},
- submit:{backgroundColor:'#105B38',borderRadius:12,padding:15,alignItems:'center',marginTop:8},submitText:{color:'#fff',fontSize:12,fontWeight:'900'},disclaimer:{fontSize:9,color:'#7A867E',lineHeight:14,textAlign:'center',marginTop:5},error:{color:'#B42318',fontSize:11},
+ submit:{backgroundColor:'#105B38',borderRadius:12,padding:15,alignItems:'center',marginTop:8},submitText:{color:'#fff',fontSize:12,fontWeight:'900'},otpPanel:{backgroundColor:'#F0EAF8',borderRadius:12,padding:12,gap:9},otpButton:{backgroundColor:'#6416A8',padding:12,borderRadius:9,alignItems:'center'},otpButtonText:{color:'#fff',fontSize:11,fontWeight:'900'},verified:{color:'#16784A',fontSize:11,fontWeight:'900',padding:8,backgroundColor:'#E6F4EA',borderRadius:8},cancel:{color:'#6416A8',fontSize:11,fontWeight:'800',textAlign:'center',padding:8},disclaimer:{fontSize:9,color:'#7A867E',lineHeight:14,textAlign:'center',marginTop:5},error:{color:'#B42318',fontSize:11},
  statusCard:{backgroundColor:'#fff',borderWidth:1,borderColor:'#DDE7DF',borderRadius:16,padding:17,gap:9},statusTitle:{fontSize:15,fontWeight:'900',color:'#17251D'},business:{fontSize:13,fontWeight:'800',color:'#6416A8'},status:{fontSize:11,color:'#A16A1A',fontWeight:'900'},
  shade:{flex:1,backgroundColor:'rgba(10,20,14,.55)',justifyContent:'flex-end'},modal:{backgroundColor:'#F8FAF8',borderTopLeftRadius:22,borderTopRightRadius:22,padding:18},modalHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingBottom:10},modalTitle:{fontSize:15,fontWeight:'900',color:'#17251D'},option:{paddingVertical:13,borderBottomWidth:1,borderBottomColor:'#E5EBE5',flexDirection:'row',alignItems:'center',gap:10},optionText:{fontSize:12,color:'#26362C',fontWeight:'700',flex:1},currency:{fontSize:10,color:'#718077',fontWeight:'800'},search:{borderWidth:1,borderColor:'#DFE7E0',borderRadius:10,padding:10,marginBottom:9,backgroundColor:'#fff'},empty:{padding:20,textAlign:'center',color:'#718077'},
  mapScreen:{flex:1,backgroundColor:'#F4F6F3',paddingTop:45},mapHead:{paddingHorizontal:17,paddingBottom:12,flexDirection:'row',alignItems:'center',gap:10},map:{flex:1},mapActions:{padding:15,gap:9,backgroundColor:'#fff'},gpsButton:{borderWidth:1,borderColor:'#DFE7E0',borderRadius:10,padding:13,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},gpsText:{fontSize:11,fontWeight:'900',color:'#6416A8'}
