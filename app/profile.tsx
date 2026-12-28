@@ -213,6 +213,7 @@ export default function ProfileScreen(){
     {canInvite&&<ActionTile icon="map" color={theme.colors.purple} title="Consented Live Locations" subtitle="View members sharing GPS" onPress={()=>router.push('/admin-locations')}/>}
     {canManageCatalogue&&<ActionTile icon="images" color={theme.colors.green} title="Catalogue Enrichment" subtitle="Review product images and brands" onPress={()=>router.push('/catalogue-enrichment')}/>}
     {canManageCatalogue&&<ActionTile icon="shield-checkmark" color={theme.colors.purple} title="Seller Product Review" subtitle="Verify seller product photographs" onPress={()=>router.push('/seller-product-review')}/>}
+     {canManageCatalogue&&<ActionTile icon="pricetag" color={theme.colors.green} title="Merchant Offer Review" subtitle="Approve shop prices before publication" onPress={()=>router.push('/merchant-offer-review')}/ >}
    </View>}
 
    {user&&<View style={s.lowerGrid}>
