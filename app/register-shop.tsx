@@ -27,6 +27,7 @@ export default function RegisterShopScreen(){
  const [customDescription,setCustomDescription]=useState('');
  const [phone,setPhone]=useState('');
  const [otpCode,setOtpCode]=useState('');
+ const [otpId,setOtpId]=useState('');
  const [otpSent,setOtpSent]=useState(false);
  const [phoneVerified,setPhoneVerified]=useState(false);
  const [verifiedPhone,setVerifiedPhone]=useState('');
@@ -65,7 +66,7 @@ export default function RegisterShopScreen(){
  useEffect(()=>{if(!supabase||!stateId){setLgas([]);setLgaId('');return;}let alive=true;void supabase.from('local_governments').select('id,name').eq('state_id',stateId).eq('is_active',true).order('name').then(({data,error:queryError})=>{if(!alive)return;setLgas(data??[]);if(queryError)setError(queryError.message);});return()=>{alive=false;};},[stateId]);
 
  function handlePhoneChange(next:string){
-  if(next!==phone){setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}
+  if(next!==phone){setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');setOtpId('');}
   setPhone(next);
  }
  async function sendPhoneOtp(){
@@ -74,16 +75,16 @@ export default function RegisterShopScreen(){
   const {data,error:otpError}=await supabase.functions.invoke('business-phone-verification',{body:{action:'send',phone:phone.trim(),country_id:countryId}});
   setOtpBusy(false);
   if(otpError||data?.error){setError(data?.error||otpError?.message||'Could not send verification code.');return;}
-  setOtpSent(true);setOtpCode('');
+  setOtpSent(true);setOtpCode('');setOtpId(String(data?.otp_id||''));
   Alert.alert('OTP sent','A six-digit verification code has been sent by SMS. Check your messages.');
  }
  async function verifyPhoneOtp(){
-  if(!supabase||!otpSent)return;
+  if(!supabase||!otpSent||!otpId)return;
   setOtpBusy(true);setError('');
-  const {data,error:otpError}=await supabase.functions.invoke('business-phone-verification',{body:{action:'verify',phone:phone.trim(),country_id:countryId,code:otpCode.trim()}});
+  const {data,error:otpError}=await supabase.functions.invoke('business-phone-verification',{body:{action:'verify',phone:phone.trim(),country_id:countryId,otp_id:otpId,code:otpCode.trim()}});
   setOtpBusy(false);
   if(otpError||data?.error){setError(data?.error||otpError?.message||'Could not verify this phone number.');return;}
-  setPhoneVerified(true);setVerifiedPhone(phone.trim());setOtpSent(false);
+  setPhoneVerified(true);setVerifiedPhone(phone.trim());setOtpSent(false);setOtpId('');
   Alert.alert('Phone verified','This business contact number has been verified successfully.');
  }
  async function saveChangedPhone(){
