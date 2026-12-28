@@ -184,9 +184,10 @@ export default function OrderServicesScreen() {
         <Text style={s.sectionTitle}>What are you looking for?</Text>
         <TextInput value={query} onChangeText={setQuery} placeholder="Search shops, books, clothing, repairs…" placeholderTextColor="#87938B" style={s.search} />
         <View style={s.filters}>
-          <Pressable style={s.filter} onPress={() => setLocationModal('state')}><Text style={s.filterCaption}>STATE</Text><View style={s.filterValueRow}><Text style={s.filterValue}>{selectedStateName}</Text><Ionicons name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
-          <Pressable style={s.filter} onPress={() => selectedState ? setLocationModal('lga') : Alert.alert('Choose a state first','Select a state to view its local governments.')}><Text style={s.filterCaption}>LOCAL GOVERNMENT</Text><View style={s.filterValueRow}><Text style={s.filterValue}>{selectedLgaName}</Text><Ionicons name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
+          <Pressable style={s.filter} onPress={() => setLocationModal('country')}><Text style={s.filterCaption}>COUNTRY</Text><View style={s.filterValueRow}>{!!selectedCountry?.flag_emoji && <Text style={s.countryFlag}>{selectedCountry.flag_emoji}</Text>}<Text numberOfLines={1} style={s.filterValue}>{selectedCountryName}</Text><Feather name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
+          <Pressable style={s.filter} onPress={() => selectedCountryId ? setLocationModal('state') : Alert.alert('Choose a country first','Select a country before choosing a state or province.')}><Text style={s.filterCaption}>STATE / PROVINCE</Text><View style={s.filterValueRow}><Text style={s.filterValue}>{selectedStateName}</Text><Feather name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
         </View>
+        <Pressable style={s.filterFull} onPress={() => selectedState ? setLocationModal('lga') : Alert.alert('Choose a state first','Select a state or province to view its local governments or districts.')}><Text style={s.filterCaption}>LOCAL GOVERNMENT / DISTRICT</Text><View style={s.filterValueRow}><Text style={s.filterValue}>{selectedLgaName}</Text><Feather name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
 
         <Text style={s.sectionTitle}>Explore services</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>
@@ -217,7 +218,7 @@ export default function OrderServicesScreen() {
       </ScrollView>
 
       <Modal visible={!!locationModal} transparent animationType="slide" onRequestClose={() => setLocationModal(null)}>
-        <View style={s.modalShade}><View style={s.modalCard}><View style={s.headingRow}><Text style={s.sectionTitle}>{locationModal==='country'?'Choose a country':locationModal==='state'?'Choose a state / province':'Choose a local government / district'}</Text><Pressable onPress={() => setLocationModal(null)}><Text style={s.close}>✕</Text></Pressable></View><ScrollView style={{maxHeight:420}}>
+        <View style={s.modalShade}><View style={s.modalCard}><View style={s.headingRow}><Text style={s.sectionTitle}>{locationModal==='country'?'Choose a country':locationModal==='state'?'Choose a state / province':'Choose a local government / district'}</Text><Pressable onPress={() => setLocationModal(null)}><Ionicons name="close" size={22} color="#6416A8"/></Pressable></View><ScrollView style={{maxHeight:420}}>
           {(locationModal==='country'?countries:locationModal==='state'?states:lgas).map((item:any)=><Pressable key={item.id} style={s.option} onPress={() => { if(locationModal==='country'){setSelectedCountryId(item.id);setSelectedState(null);setSelectedLga(null);}else if(locationModal==='state'){setSelectedState(item.id);setSelectedLga(null);}else{setSelectedLga(item.id);}setLocationModal(null); }}><View style={s.optionNameRow}>{locationModal==='country'&&!!item.flag_emoji&&<Text style={s.countryFlag}>{item.flag_emoji}</Text>}<Text style={s.optionText}>{item.name}</Text></View><Feather name="chevron-right" size={18} color="#6416A8"/></Pressable>)}
         </ScrollView></View></View>
       </Modal>
