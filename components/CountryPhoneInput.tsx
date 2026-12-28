@@ -24,7 +24,7 @@ export default function CountryPhoneInput({value,onChange,countryIso2,onCountryC
  function choose(next:PhoneCountry){setCountry(next);onCountryChange?.(next.code);setOpen(false);setQuery('');onChange(local?'+'+digits(next.callingCode)+local:'');}
  return <View style={s.wrap}>
   <Pressable style={s.country} onPress={()=>setOpen(true)} accessibilityRole="button" accessibilityLabel="Choose country calling code">
-   <Text style={s.flag}>{country.flag}</Text><Text style={s.code}>{country.callingCode.replace('-', ' ')}</Text><Ionicons name="chevron-down" size={15} color={theme.colors.green}/>
+   <Text style={s.flag}>{country.flag}</Text><Text style={s.code}>{country.callingCode.replace('-', ' ')}</Text><View style={s.chevron}><Ionicons name="chevron-down" size={13} color="#FFFFFF"/></View>
   </Pressable>
   <TextInput value={local} onChangeText={updateLocal} placeholder="Phone number" placeholderTextColor={theme.colors.muted} style={s.number} keyboardType="phone-pad" maxLength={16}/>
   <Modal visible={open} animationType="slide" transparent onRequestClose={()=>setOpen(false)}>
@@ -43,7 +43,7 @@ export default function CountryPhoneInput({value,onChange,countryIso2,onCountryC
 }
 const s=StyleSheet.create({
  wrap:{minHeight:56,flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:theme.colors.border,borderRadius:13,backgroundColor:'#FBFCFB',overflow:'hidden'},
- country:{height:54,flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:12,borderRightWidth:1,borderRightColor:theme.colors.border},
+ country:{height:54,flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:12,borderRightWidth:1,borderRightColor:theme.colors.border},chevron:{width:27,height:27,borderRadius:9,backgroundColor:'#105B38',alignItems:'center',justifyContent:'center'},
  flag:{fontSize:21},code:{fontSize:13,fontWeight:'800',color:theme.colors.ink},number:{flex:1,minHeight:54,paddingHorizontal:13,color:theme.colors.ink,fontSize:14},
  shade:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(10,24,16,.45)'},scrim:{...StyleSheet.absoluteFillObject},sheet:{height:'82%',backgroundColor:theme.colors.background,borderTopLeftRadius:24,borderTopRightRadius:24,padding:18,paddingBottom:28},
  head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:8},title:{fontSize:19,fontWeight:'900',color:theme.colors.ink},search:{minHeight:52,flexDirection:'row',alignItems:'center',gap:10,borderWidth:1,borderColor:theme.colors.border,borderRadius:13,paddingHorizontal:13,backgroundColor:'#fff',marginVertical:12},searchInput:{flex:1,color:theme.colors.ink,fontSize:14},
