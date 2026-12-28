@@ -10,7 +10,7 @@ export default function RootLayout() {
   const [showBoot, setShowBoot] = useState(true);
 
   useEffect(() => {
-    const timeout = setTimeout(() => setShowBoot(false), 5200);
+    const timeout = setTimeout(() => setShowBoot(false), 18000);
     return () => clearTimeout(timeout);
   }, []);
 
