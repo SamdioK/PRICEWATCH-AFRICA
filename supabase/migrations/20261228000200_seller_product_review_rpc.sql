@@ -20,3 +20,9 @@ begin
  if current_user='authenticated' and (new.status is distinct from old.status or new.reviewed_by is distinct from old.reviewed_by or new.reviewed_at is distinct from old.reviewed_at or new.review_note is distinct from old.review_note) then raise exception 'Seller product confirmation review is managed by PRICEWATCH AFRICA'; end if;
  return new;
 end; $$;
+drop policy if exists provider_admin_read on public.service_provider_profiles;
+create policy provider_admin_read on public.service_provider_profiles for select to authenticated using (
+ exists(select 1 from public.user_role_assignments ura where ura.user_id=auth.uid()
+ and ura.role in ('catalogue_admin','admin','platform_admin')
+ and (ura.expires_at is null or ura.expires_at>now()))
+);
