@@ -45,6 +45,9 @@ export default function RegisterShopScreen(){
  const [mapRegion,setMapRegion]=useState<Region>(DEFAULT_REGION);
  const [pin,setPin]=useState<{latitude:number;longitude:number}|null>(null);
  const selectedCountry=countries.find(x=>x.id===countryId)||null;
+ const ActiveMapView=mapComponents?.MapView;
+ const ActiveMarker=mapComponents?.Marker;
+ const ActiveUrlTile=mapComponents?.UrlTile;
  const filteredCountries=useMemo(()=>countries.filter(x=>x.name.toLowerCase().includes(countrySearch.trim().toLowerCase())||x.iso2.toLowerCase().includes(countrySearch.trim().toLowerCase())),[countries,countrySearch]);
 
  useEffect(()=>{let alive=true;void(async()=>{
@@ -59,7 +62,7 @@ export default function RegisterShopScreen(){
    setUserId(user.id);
    const rows=(countryRows??[]) as Country[];setCountries(rows);
    if(countryError)setError(countryError.message);
-   const nigeria=rows.find(x=>x.iso2==='NG')||rows[0];if(nigeria)setCountryId(nigeria.id);
+   const nigeria=rows.find(x=>x.iso2==='NG');if(nigeria)setCountryId(nigeria.id);
    const {data:provider,error:providerError}=await supabase.from('service_provider_profiles').select('id,business_name,verification_status,is_active,phone_e164,country_id').eq('user_id',user.id).maybeSingle();
    if(!alive)return;
    if(providerError)setError(providerError.message);
@@ -137,13 +140,13 @@ export default function RegisterShopScreen(){
   if(!supabase||!userId)return;
   const finalDescription=description==='Other'?customDescription.trim():description;
   
-  if(!businessName.trim()||!phone.trim()||!countryId||!stateId||!lgaId||!address.trim()){Alert.alert('Complete the required fields','Enter your business name, phone, country, state, local government and full address.');return;}
+  if(!businessName.trim()||!phone.trim()||!countryId||!stateId||!lgaId||(!address.trim()&&!pin)){Alert.alert('Complete the required fields','Enter your business name, phone, country, state and local government. Add a street address or select a GPS/map location.');return;}
   if(!description){Alert.alert('Choose a business description','Select the closest matching business category or choose Other.');return;}
   if(description==='Other'&&!customDescription.trim()){Alert.alert('Describe your business','Please enter your business description.');return;}
   setSaving(true);setError('');
   const {data,error:saveError}=await supabase.from('service_provider_profiles').insert({
    user_id:userId,business_name:businessName.trim(),description:finalDescription||null,phone_e164:phone.trim(),
-   country_id:countryId,state_id:stateId,local_government_id:lgaId,street_address:address.trim(),
+   country_id:countryId,state_id:stateId,local_government_id:lgaId,street_address:address.trim()||(pin?`GPS location (${pin.latitude.toFixed(6)}, ${pin.longitude.toFixed(6)})`:null),
    latitude:pin?.latitude??null,longitude:pin?.longitude??null,provider_type:providerType
   }).select('id,business_name,verification_status,is_active').single();
   setSaving(false);
@@ -155,7 +158,7 @@ export default function RegisterShopScreen(){
  const stateName=states.find(x=>x.id===stateId)?.name||'Choose a state / province';
  const lgaName=lgas.find(x=>x.id===lgaId)?.name||'Choose a local government / district';
  function SelectRow({label,value,onPress,flag}:{label:string;value:string;onPress:()=>void;flag?:string|null}){
-  return <><Text style={s.label}>{label} *</Text><Pressable onPress={onPress} style={s.select}><View style={s.selectValueRow}>{!!flag&&<Text style={s.flag}>{flag}</Text>}<Text numberOfLines={1} style={s.selectText}>{value}</Text></View><Feather name="chevron-down" size={19} color="#6416A8"/></Pressable></>;
+  return <><Text style={s.label}>{label} *</Text><Pressable onPress={onPress} style={s.select}><View style={s.selectValueRow}>{!!flag&&<Text style={s.flag}>{flag}</Text>}<Text numberOfLines={1} style={s.selectText}>{value}</Text></View><View style={s.chevron}><Feather name="chevron-down" size={15} color="#FFFFFF"/></View></Pressable></>;
  }
  if(loading)return <View style={s.loading}><ActivityIndicator color="#105B38"/><Text style={s.muted}>Loading business registration…</Text></View>;
  if(!userId)return <View style={s.page}><View style={s.accessCard}><Text style={s.titleDark}>Sign in to register your business</Text><Text style={s.muted}>{error||'Your account session could not be loaded. Please sign in and try again.'}</Text><Pressable onPress={()=>router.push('/auth')} style={s.submit}><Text style={s.submitText}>Sign in</Text></Pressable><Pressable onPress={()=>router.back()}><Text style={s.cancel}>Go back</Text></Pressable></View></View>;
@@ -163,7 +166,7 @@ export default function RegisterShopScreen(){
   <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ Back</Text></Pressable>
   <View style={s.hero}><Text style={s.eyebrow}>JOIN THE SMARTEST COMMERCE NETWORK</Text><Text style={s.title}>Register your business</Text><Text style={s.heroText}>Connect your shop, company or professional services with customers and market opportunities.</Text></View>
   {!!error&&<View style={s.errorCard}><Feather name="alert-circle" size={16} color="#B42318"/><Text style={s.error}>{error}</Text></View>}
-  {existing?<View style={s.statusCard}><Text style={s.statusTitle}>Business profile already registered</Text><Text style={s.business}>{existing.business_name}</Text><Text style={s.status}>Verification status: {existing.verification_status.replaceAll('_',' ')}</Text><Text style={s.muted}>Business phone: {existing.phone_e164||'Not recorded'}</Text>{!editingPhone?<Pressable onPress={()=>{setEditingPhone(true);setPhone(existing.phone_e164||'');setPhoneVerified(false);setOtpSent(false);setOtpCode('');}} style={s.mapButton}><Feather name="phone" size={17} color="#6416A8"/><Text style={s.mapButtonText}>Change business phone number</Text></Pressable>:<><Text style={s.label}>Country for new business phone</Text><SelectRow label="Country" value={countryName} flag={selectedCountry?.flag_emoji} onPress={()=>{setCountrySearch('');setPicker('country');}}/><Text style={s.label}>New business phone *</Text><CountryPhoneInput value={phone} onChange={handlePhoneChange} countryIso2={selectedCountry?.iso2} onCountryChange={iso=>{const match=countries.find(x=>x.iso2===iso);if(match){setCountryId(match.id);setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}}}/><View style={s.otpPanel}><Text style={s.helper}>Phone OTP verification will be available here once SMS service is activated. You can update your contact number now; it will remain unverified until then.</Text></View><Pressable disabled={saving} onPress={()=>void saveChangedPhone()} style={s.submit}><Text style={s.submitText}>{saving?'Saving…':'Save new business phone'}</Text></Pressable><Pressable onPress={()=>setEditingPhone(false)}><Text style={s.cancel}>Cancel phone change</Text></Pressable></>}<Text style={s.muted}>Your public listings remain hidden until PRICEWATCH AFRICA completes its review.</Text><Pressable onPress={()=>router.push('/manage-listings')} style={s.submit}><Text style={s.submitText}>Manage products and services</Text></Pressable></View>
+  {existing?<View style={s.statusCard}><Text style={s.statusTitle}>Business profile already registered</Text><Text style={s.business}>{existing.business_name}</Text><Text style={s.status}>Verification status: {existing.verification_status.replaceAll('_',' ')}</Text><Text style={s.muted}>Business phone: {existing.phone_e164||'Not recorded'}</Text>{!editingPhone?<Pressable onPress={()=>{setEditingPhone(true);setPhone(existing.phone_e164||'');setPhoneVerified(false);setOtpSent(false);setOtpCode('');}} style={s.mapButton}><Feather name="phone" size={17} color="#6416A8"/><Text style={s.mapButtonText}>Change business phone number</Text></Pressable>:<><SelectRow label="Country" value={countryName} flag={selectedCountry?.flag_emoji} onPress={()=>{setCountrySearch('');setPicker('country');}}/><Text style={s.label}>New business phone *</Text><CountryPhoneInput value={phone} onChange={handlePhoneChange} countryIso2={selectedCountry?.iso2} onCountryChange={iso=>{const match=countries.find(x=>x.iso2===iso);if(match){setCountryId(match.id);setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}}}/><View style={s.otpPanel}><Text style={s.helper}>Phone OTP verification will be available here once SMS service is activated. You can update your contact number now; it will remain unverified until then.</Text></View><Pressable disabled={saving} onPress={()=>void saveChangedPhone()} style={s.submit}><Text style={s.submitText}>{saving?'Saving…':'Save new business phone'}</Text></Pressable><Pressable onPress={()=>setEditingPhone(false)}><Text style={s.cancel}>Cancel phone change</Text></Pressable></>}<Text style={s.muted}>Your public listings remain hidden until PRICEWATCH AFRICA completes its review.</Text><Pressable onPress={()=>router.push('/manage-listings')} style={s.submit}><Text style={s.submitText}>Manage products and services</Text></Pressable></View>
   :<>
    <Text style={s.label}>Business or service name *</Text><TextInput value={businessName} onChangeText={setBusinessName} placeholder="Enter your shop or business name" style={s.field}/>
    <Text style={s.label}>Business type *</Text><View style={s.typeRow}>{([{v:'shop',t:'Shop'},{v:'individual',t:'Individual'},{v:'company',t:'Company'},{v:'market_agent',t:'Market agent'}] as const).map(x=><Pressable key={x.v} onPress={()=>setProviderType(x.v)} style={[s.typeChip,providerType===x.v&&s.typeActive]}><Text style={[s.typeText,providerType===x.v&&s.typeTextActive]}>{x.t}</Text></Pressable>)}</View>
@@ -172,7 +175,7 @@ export default function RegisterShopScreen(){
    <View style={s.otpPanel}><Text style={s.helper}>Phone OTP verification is planned and will be activated when the SMS service is ready. It is not required to register at this stage. Please provide a valid contact number.</Text></View>
    <SelectRow label="State / province" value={stateName} onPress={()=>countryId?setPicker('state'):Alert.alert('Choose a country first','Select a country before choosing a state or province.')}/>
    <SelectRow label="Local government / district" value={lgaName} onPress={()=>stateId?setPicker('lga'):Alert.alert('Choose a state first','Select a state or province before choosing a local government or district.')}/>
-   <Text style={s.label}>Shop or service address *</Text><TextInput value={address} onChangeText={setAddress} placeholder="Enter street, market, town and nearby landmark" style={[s.field,s.multiline]} multiline/>
+   <Text style={s.label}>Shop or service address</Text><Text style={s.helper}>Enter the address manually, or select a map pin/GPS location below. At least one location method is required.</Text><TextInput value={address} onChangeText={setAddress} placeholder="Enter street, market, town and nearby landmark" style={[s.field,s.multiline]} multiline/>
    <Pressable onPress={()=>{if(pin)setMapRegion({...pin,latitudeDelta:0.008,longitudeDelta:0.008});void openMap();}} style={s.mapButton}><Ionicons name="map-outline" size={18} color="#6416A8"/><Text style={s.mapButtonText}>Select address on map / use GPS</Text><Feather name="chevron-right" size={17} color="#6416A8"/></Pressable>
    {!!pin&&<Text style={s.pinNote}>GPS/map pin selected: {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}</Text>}
    <Text style={s.label}>Business description *</Text><Text style={s.helper}>Choose the closest description. Select Other if your business is not listed.</Text>
