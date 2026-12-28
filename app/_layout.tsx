@@ -1,14 +1,23 @@
+import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { theme } from '@/constants/theme';
+import BootExperience from '@/components/BootExperience';
 
 export default function RootLayout() {
+  const [showBoot, setShowBoot] = useState(true);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => setShowBoot(false), 5200);
+    return () => clearTimeout(timeout);
+  }, []);
+
   return (
     <SafeAreaProvider>
-      <>
-        <StatusBar style="dark" backgroundColor={theme.colors.background} />
+      <View style={styles.root}>
+        <StatusBar style={showBoot ? 'light' : 'dark'} backgroundColor={showBoot ? '#03452A' : theme.colors.background} />
         <Stack
           screenOptions={{
             headerShown: false,
@@ -16,7 +25,8 @@ export default function RootLayout() {
             animation: 'none',
           }}
         />
-      </>
+        {showBoot ? <View style={styles.bootOverlay}><BootExperience /></View> : null}
+      </View>
     </SafeAreaProvider>
   );
 }
@@ -50,6 +60,8 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  bootOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 1000 },
   errorScreen: {
     flex: 1,
     backgroundColor: theme.colors.background,
