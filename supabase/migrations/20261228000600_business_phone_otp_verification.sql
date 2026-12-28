@@ -57,3 +57,32 @@ create trigger require_verified_business_phone
 before insert or update of phone_e164, country_id
 on public.service_provider_profiles
 for each row execute function public.require_verified_business_phone();
+
+create or replace function public.record_business_phone_verification(
+  p_user_id uuid,
+  p_phone_e164 text,
+  p_country_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_user_id is null
+     or p_phone_e164 !~ '^\\+[1-9][0-9]{7,14}$'
+     or p_country_id is null then
+    raise exception 'Invalid phone verification record.';
+  end if;
+
+  insert into private.business_phone_verifications(user_id,phone_e164,country_id,verified_at,expires_at)
+  values(p_user_id,p_phone_e164,p_country_id,now(),now()+interval '30 minutes')
+  on conflict(user_id,phone_e164) do update set
+    country_id=excluded.country_id,
+    verified_at=excluded.verified_at,
+    expires_at=excluded.expires_at;
+end;
+$$;
+
+revoke all on function public.record_business_phone_verification(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.record_business_phone_verification(uuid,text,uuid) to service_role;
