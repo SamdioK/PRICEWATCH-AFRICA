@@ -86,7 +86,7 @@ export default function ProductDetailScreen() {
     const { data, error: offerError } = await supabase.from('merchant_listings')
       .select('id,price_amount,currency_code,availability_status,merchant_profiles!inner(business_name,contact_phone,address,verification_status)')
       .eq('product_variant_id', variant.id)
-      .eq('listing_status', 'active')
+      .eq('listing_status', 'published')
       .eq('availability_status', 'available')
       .order('price_amount', { ascending: true });
     if (offerError) setError(offerError.message);
