@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 
 type ServiceCategory = { id: string; name: string; slug: string; description: string | null; icon_key: string | null };
 type StateRow = { id: string; name: string };
 type LgaRow = { id: string; name: string };
+type CountryRow = { id: string; iso2: string; name: string; flag_emoji: string | null };
 type Listing = {
   id: string; title: string; description: string | null; listing_type: 'product' | 'service';
   price_amount: number | null; currency_code: string; price_type: 'fixed' | 'starting_from' | 'quote';
@@ -37,6 +38,8 @@ export default function OrderServicesScreen() {
   const params = useLocalSearchParams<{ stateId?: string; lgaId?: string }>();
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [listings, setListings] = useState<Listing[]>([]);
+  const [countries, setCountries] = useState<CountryRow[]>([]);
+  const [selectedCountryId, setSelectedCountryId] = useState<string | null>(null);
   const [states, setStates] = useState<StateRow[]>([]);
   const [lgas, setLgas] = useState<LgaRow[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -45,7 +48,7 @@ export default function OrderServicesScreen() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [locationModal, setLocationModal] = useState<'state' | 'lga' | null>(null);
+  const [locationModal, setLocationModal] = useState<'country' | 'state' | 'lga' | null>(null);
   const [orderListing, setOrderListing] = useState<Listing | null>(null);
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
@@ -59,8 +62,8 @@ export default function OrderServicesScreen() {
     setLoading(true); setError('');
     const [categoryResult, listingResult, stateResult] = await Promise.all([
       supabase.from('service_categories').select('id,name,slug,description,icon_key').eq('is_active', true).order('sort_order'),
-      (() => { let q = supabase.from('service_listings').select('id,title,description,listing_type,price_amount,currency_code,price_type,unit_label,availability_status,service_categories(name,slug),service_provider_profiles!inner(id,business_name,description,phone_e164,street_address,state_id,local_government_id,states:states(name),local_governments:local_governments(name))').eq('is_active', true).in('availability_status', ['available','limited']).order('created_at', { ascending: false }).limit(150); if (selectedState) q = q.eq('service_provider_profiles.state_id', selectedState); if (selectedLga) q = q.eq('service_provider_profiles.local_government_id', selectedLga); return q; })(),
-      supabase.from('states').select('id,name').eq('is_active', true).order('name'),
+      (() => { let q = supabase.from('service_listings').select('id,title,description,listing_type,price_amount,currency_code,price_type,unit_label,availability_status,service_categories(name,slug),service_provider_profiles!inner(id,business_name,description,phone_e164,street_address,state_id,local_government_id,states:states(name),local_governments:local_governments(name))').eq('is_active', true).in('availability_status', ['available','limited']).order('created_at', { ascending: false }).limit(150); if (selectedCountryId) q = q.eq('service_provider_profiles.country_id', selectedCountryId); if (selectedState) q = q.eq('service_provider_profiles.state_id', selectedState); if (selectedLga) q = q.eq('service_provider_profiles.local_government_id', selectedLga); return q; })(),
+      (() => { let q = supabase.from('states').select('id,name').eq('is_active', true).order('name'); if (selectedCountryId) q = q.eq('country_id', selectedCountryId); return q; })(),
     ]);
     const issue = categoryResult.error || listingResult.error || stateResult.error;
     if (issue) setError(issue.message);
@@ -70,9 +73,30 @@ export default function OrderServicesScreen() {
       setStates(stateResult.data ?? []);
     }
     setLoading(false);
-  }, [selectedState, selectedLga]);
+  }, [selectedCountryId, selectedState, selectedLga]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let alive = true;
+    void (async () => {
+      const { data, error: countryError } = await supabase.from('countries').select('id,iso2,name,flag_emoji').eq('is_active', true).order('name');
+      if (!alive) return;
+      if (countryError) { setError(countryError.message); return; }
+      const rows = (data ?? []) as CountryRow[];
+      setCountries(rows);
+      const nigeria = rows.find(item => item.iso2 === 'NG');
+      if (selectedState) {
+        const { data: state } = await supabase.from('states').select('country_id').eq('id', selectedState).maybeSingle();
+        if (alive && state?.country_id) setSelectedCountryId(state.country_id);
+        else if (alive) setSelectedCountryId(nigeria?.id ?? rows[0]?.id ?? null);
+      } else if (alive) {
+        setSelectedCountryId(nigeria?.id ?? rows[0]?.id ?? null);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     if (!supabase || !selectedState) { setLgas([]); setSelectedLga(null); return; }
@@ -137,8 +161,10 @@ export default function OrderServicesScreen() {
       : 'Your order reference is ' + (result?.order_number || 'created') + '. The shop and PRICEWATCH delivery team can now coordinate fulfilment. Delivery fee and payment instructions will be confirmed before dispatch.');
   };
 
-  const selectedStateName = states.find(s => s.id === selectedState)?.name || 'All states';
-  const selectedLgaName = lgas.find(l => l.id === selectedLga)?.name || 'All LGAs';
+  const selectedCountry = countries.find(country => country.id === selectedCountryId);
+  const selectedCountryName = selectedCountry?.name || 'Choose country';
+  const selectedStateName = states.find(s => s.id === selectedState)?.name || 'All states / provinces';
+  const selectedLgaName = lgas.find(l => l.id === selectedLga)?.name || 'All LGAs / districts';
 
   return (
     <View style={s.page}>
@@ -191,8 +217,8 @@ export default function OrderServicesScreen() {
       </ScrollView>
 
       <Modal visible={!!locationModal} transparent animationType="slide" onRequestClose={() => setLocationModal(null)}>
-        <View style={s.modalShade}><View style={s.modalCard}><View style={s.headingRow}><Text style={s.sectionTitle}>{locationModal==='state'?'Choose a state':'Choose a local government'}</Text><Pressable onPress={() => setLocationModal(null)}><Text style={s.close}>✕</Text></Pressable></View><ScrollView style={{maxHeight:420}}>
-          {(locationModal==='state'?states:lgas).map((item:any)=><Pressable key={item.id} style={s.option} onPress={() => { if(locationModal==='state'){setSelectedState(item.id);setSelectedLga(null);}else{setSelectedLga(item.id);}setLocationModal(null); }}><Text style={s.optionText}>{item.name}</Text><Text style={s.optionArrow}>›</Text></Pressable>)}
+        <View style={s.modalShade}><View style={s.modalCard}><View style={s.headingRow}><Text style={s.sectionTitle}>{locationModal==='country'?'Choose a country':locationModal==='state'?'Choose a state / province':'Choose a local government / district'}</Text><Pressable onPress={() => setLocationModal(null)}><Text style={s.close}>✕</Text></Pressable></View><ScrollView style={{maxHeight:420}}>
+          {(locationModal==='country'?countries:locationModal==='state'?states:lgas).map((item:any)=><Pressable key={item.id} style={s.option} onPress={() => { if(locationModal==='country'){setSelectedCountryId(item.id);setSelectedState(null);setSelectedLga(null);}else if(locationModal==='state'){setSelectedState(item.id);setSelectedLga(null);}else{setSelectedLga(item.id);}setLocationModal(null); }}><View style={s.optionNameRow}>{locationModal==='country'&&!!item.flag_emoji&&<Text style={s.countryFlag}>{item.flag_emoji}</Text>}<Text style={s.optionText}>{item.name}</Text></View><Feather name="chevron-right" size={18} color="#6416A8"/></Pressable>)}
         </ScrollView></View></View>
       </Modal>
 
@@ -216,7 +242,7 @@ const s=StyleSheet.create({
   top:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:4},back:{color:'#16784A',fontSize:14,fontWeight:'800'},brand:{color:'#17251D',fontSize:14,fontWeight:'900'},brandGreen:{color:'#16784A'},serviceActions:{gap:7},registerLink:{backgroundColor:'#F1E8FA',borderWidth:1,borderColor:'#E0D0EF',borderRadius:12,padding:12,alignItems:'center'},registerLinkText:{color:'#6416A8',fontSize:10,fontWeight:'900'},ordersLink:{backgroundColor:'#E8F3EC',borderWidth:1,borderColor:'#CDE3D3',borderRadius:12,padding:11,alignItems:'center'},ordersLinkText:{color:'#105B38',fontSize:10,fontWeight:'900'},
   hero:{backgroundColor:'#105B38',borderRadius:20,padding:19,gap:9},eyebrow:{color:'#E7C76F',fontSize:9,fontWeight:'900',letterSpacing:1.4},title:{color:'#FFFFFF',fontSize:27,fontWeight:'900'},heroCopy:{color:'#E0EEE5',fontSize:12,lineHeight:18},promise:{flexDirection:'row',alignItems:'center',gap:8,marginTop:4},promiseIcon:{fontSize:17},promiseText:{color:'#F6E8C8',fontSize:10,fontWeight:'800'},
   sectionTitle:{color:'#17251D',fontSize:16,fontWeight:'900'},search:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:13,paddingHorizontal:13,paddingVertical:12,color:'#17251D',fontSize:12},
-  filters:{flexDirection:'row',gap:9},filter:{flex:1,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:12,padding:11},filterCaption:{color:'#849087',fontSize:8,fontWeight:'900',letterSpacing:0.8},filterValueRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,marginTop:5},filterValue:{color:'#26362C',fontSize:11,fontWeight:'800',flex:1},
+  filters:{flexDirection:'row',gap:9},filter:{flex:1,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:12,padding:11},filterFull:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:12,padding:11},countryFlag:{fontSize:16},optionNameRow:{flexDirection:'row',alignItems:'center',gap:9,flex:1},filterCaption:{color:'#849087',fontSize:8,fontWeight:'900',letterSpacing:0.8},filterValueRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,marginTop:5},filterValue:{color:'#26362C',fontSize:11,fontWeight:'800',flex:1},
   categoryRow:{gap:8,paddingVertical:2},categoryChip:{paddingHorizontal:12,paddingVertical:9,borderRadius:18,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E1E7E1'},categoryChipActive:{backgroundColor:'#6416A8',borderColor:'#6416A8'},categoryChipText:{fontSize:10,color:'#4E5D53',fontWeight:'800'},categoryChipTextActive:{color:'#FFFFFF'},
   headingRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},sub:{color:'#7A867E',fontSize:10,lineHeight:16,marginTop:4},refresh:{color:'#6416A8',fontSize:10,fontWeight:'900'},
   state:{minHeight:120,alignItems:'center',justifyContent:'center',gap:9,backgroundColor:'#FFFFFF',borderRadius:16,padding:18},empty:{alignItems:'center',padding:20,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E1E7E1',borderRadius:16,gap:8},emptyIcon:{fontSize:32},emptyTitle:{fontSize:14,fontWeight:'900',color:'#26362C',textAlign:'center'},reset:{padding:10},resetText:{color:'#6416A8',fontSize:11,fontWeight:'900'},
