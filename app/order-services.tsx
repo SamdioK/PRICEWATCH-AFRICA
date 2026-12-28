@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
+import { Ionicons } from '@expo/vector-icons';
 
 type ServiceCategory = { id: string; name: string; slug: string; description: string | null; icon_key: string | null };
 type StateRow = { id: string; name: string };
@@ -157,8 +158,8 @@ export default function OrderServicesScreen() {
         <Text style={s.sectionTitle}>What are you looking for?</Text>
         <TextInput value={query} onChangeText={setQuery} placeholder="Search shops, books, clothing, repairs…" placeholderTextColor="#87938B" style={s.search} />
         <View style={s.filters}>
-          <Pressable style={s.filter} onPress={() => setLocationModal('state')}><Text style={s.filterCaption}>STATE</Text><Text style={s.filterValue}>{selectedStateName}⌄</Text></Pressable>
-          <Pressable style={s.filter} onPress={() => selectedState ? setLocationModal('lga') : Alert.alert('Choose a state first','Select a state to view its local governments.')}><Text style={s.filterCaption}>LOCAL GOVERNMENT</Text><Text style={s.filterValue}>{selectedLgaName}⌄</Text></Pressable>
+          <Pressable style={s.filter} onPress={() => setLocationModal('state')}><Text style={s.filterCaption}>STATE</Text><View style={s.filterValueRow}><Text style={s.filterValue}>{selectedStateName}</Text><Ionicons name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
+          <Pressable style={s.filter} onPress={() => selectedState ? setLocationModal('lga') : Alert.alert('Choose a state first','Select a state to view its local governments.')}><Text style={s.filterCaption}>LOCAL GOVERNMENT</Text><View style={s.filterValueRow}><Text style={s.filterValue}>{selectedLgaName}</Text><Ionicons name="chevron-down" size={18} color="#6416A8"/></View></Pressable>
         </View>
 
         <Text style={s.sectionTitle}>Explore services</Text>
@@ -215,7 +216,7 @@ const s=StyleSheet.create({
   top:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:4},back:{color:'#16784A',fontSize:14,fontWeight:'800'},brand:{color:'#17251D',fontSize:14,fontWeight:'900'},brandGreen:{color:'#16784A'},serviceActions:{gap:7},registerLink:{backgroundColor:'#F1E8FA',borderWidth:1,borderColor:'#E0D0EF',borderRadius:12,padding:12,alignItems:'center'},registerLinkText:{color:'#6416A8',fontSize:10,fontWeight:'900'},ordersLink:{backgroundColor:'#E8F3EC',borderWidth:1,borderColor:'#CDE3D3',borderRadius:12,padding:11,alignItems:'center'},ordersLinkText:{color:'#105B38',fontSize:10,fontWeight:'900'},
   hero:{backgroundColor:'#105B38',borderRadius:20,padding:19,gap:9},eyebrow:{color:'#E7C76F',fontSize:9,fontWeight:'900',letterSpacing:1.4},title:{color:'#FFFFFF',fontSize:27,fontWeight:'900'},heroCopy:{color:'#E0EEE5',fontSize:12,lineHeight:18},promise:{flexDirection:'row',alignItems:'center',gap:8,marginTop:4},promiseIcon:{fontSize:17},promiseText:{color:'#F6E8C8',fontSize:10,fontWeight:'800'},
   sectionTitle:{color:'#17251D',fontSize:16,fontWeight:'900'},search:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:13,paddingHorizontal:13,paddingVertical:12,color:'#17251D',fontSize:12},
-  filters:{flexDirection:'row',gap:9},filter:{flex:1,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:12,padding:11},filterCaption:{color:'#849087',fontSize:8,fontWeight:'900',letterSpacing:0.8},filterValue:{color:'#26362C',fontSize:11,fontWeight:'800',marginTop:5},
+  filters:{flexDirection:'row',gap:9},filter:{flex:1,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E0E7E1',borderRadius:12,padding:11},filterCaption:{color:'#849087',fontSize:8,fontWeight:'900',letterSpacing:0.8},filterValueRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,marginTop:5},filterValue:{color:'#26362C',fontSize:11,fontWeight:'800',flex:1},
   categoryRow:{gap:8,paddingVertical:2},categoryChip:{paddingHorizontal:12,paddingVertical:9,borderRadius:18,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E1E7E1'},categoryChipActive:{backgroundColor:'#6416A8',borderColor:'#6416A8'},categoryChipText:{fontSize:10,color:'#4E5D53',fontWeight:'800'},categoryChipTextActive:{color:'#FFFFFF'},
   headingRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},sub:{color:'#7A867E',fontSize:10,lineHeight:16,marginTop:4},refresh:{color:'#6416A8',fontSize:10,fontWeight:'900'},
   state:{minHeight:120,alignItems:'center',justifyContent:'center',gap:9,backgroundColor:'#FFFFFF',borderRadius:16,padding:18},empty:{alignItems:'center',padding:20,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#E1E7E1',borderRadius:16,gap:8},emptyIcon:{fontSize:32},emptyTitle:{fontSize:14,fontWeight:'900',color:'#26362C',textAlign:'center'},reset:{padding:10},resetText:{color:'#6416A8',fontSize:11,fontWeight:'900'},
