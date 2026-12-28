@@ -4,13 +4,14 @@ import {Ionicons} from '@expo/vector-icons';
 import {PHONE_COUNTRIES,PhoneCountry} from '@/lib/phone-countries';
 import {theme} from '@/constants/theme';
 
-type Props={value:string;onChange:(value:string)=>void};
+type Props={value:string;onChange:(value:string)=>void;countryIso2?:string;onCountryChange?:(iso2:string)=>void};
 const digits=(value:string)=>value.replace(/\D/g,'');
-export default function CountryPhoneInput({value,onChange}:Props){
+export default function CountryPhoneInput({value,onChange,countryIso2,onCountryChange}:Props){
  const [country,setCountry]=useState<PhoneCountry>(PHONE_COUNTRIES.find(x=>x.code==='NG')!);
  const [local,setLocal]=useState('');
  const [open,setOpen]=useState(false);
  const [query,setQuery]=useState('');
+ useEffect(()=>{if(!countryIso2)return;const next=PHONE_COUNTRIES.find(x=>x.code===countryIso2);if(next&&next.code!==country.code){setCountry(next);setLocal(current=>{const digitsOnly=digits(current);onChange(digitsOnly?'+'+digits(next.callingCode)+digitsOnly:'');return digitsOnly;});}},[countryIso2]);
  useEffect(()=>{
   if(!value){setLocal('');return;}
   const normalized='+'+digits(value);
@@ -20,7 +21,7 @@ export default function CountryPhoneInput({value,onChange}:Props){
  },[value]);
  const filtered=useMemo(()=>PHONE_COUNTRIES.filter(x=>(x.name+' '+x.code+' '+x.callingCode).toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name)),[query]);
  function updateLocal(next:string){const clean=digits(next);setLocal(clean);onChange(clean?'+'+digits(country.callingCode)+clean:'');}
- function choose(next:PhoneCountry){setCountry(next);setOpen(false);setQuery('');onChange(local?'+'+digits(next.callingCode)+local:'');}
+ function choose(next:PhoneCountry){setCountry(next);onCountryChange?.(next.code);setOpen(false);setQuery('');onChange(local?'+'+digits(next.callingCode)+local:'');}
  return <View style={s.wrap}>
   <Pressable style={s.country} onPress={()=>setOpen(true)} accessibilityRole="button" accessibilityLabel="Choose country calling code">
    <Text style={s.flag}>{country.flag}</Text><Text style={s.code}>{country.callingCode.replace('-', ' ')}</Text><Ionicons name="chevron-down" size={15} color={theme.colors.green}/>
