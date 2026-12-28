@@ -23,13 +23,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: pricewatch-production-ota
+  group: pricewatch-validation
   cancel-in-progress: true
 
 jobs:
-  publish:
-    if: github.event_name == 'workflow_dispatch'
-    name: Validate and publish OTA
+  validate:
+    name: TypeScript validation
     runs-on: ubuntu-latest
     steps:
       - name: Check out feature branch
@@ -37,18 +36,32 @@ jobs:
         with:
           ref: feature/catalogue-500-products
           fetch-depth: 1
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Install dependencies
         run: npm install --no-package-lock
-
       - name: TypeScript validation
         run: npm run typecheck
 
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    name: Publish OTA after manual approval
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/catalogue-500-products
+          fetch-depth: 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-package-lock
       - name: Publish update to Expo preview channel
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -58,7 +71,6 @@ jobs:
             exit 1
           fi
           npx --yes eas-cli@latest update --channel preview --environment preview --message "PRICEWATCH preview from feature/catalogue-500-products at ${GITHUB_SHA}" --non-interactive
-
       - name: Publish update to Expo production channel
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
