@@ -3,8 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import MapView, { Marker, Region, UrlTile } from 'react-native-maps';
-import * as Location from 'expo-location';
+import type { Region } from 'react-native-maps';
 import { supabase } from '@/lib/supabase';
 
 type Row={id:string;name:string};
@@ -40,6 +39,8 @@ export default function RegisterShopScreen(){
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [mapOpen,setMapOpen]=useState(false);
+ const [mapComponents,setMapComponents]=useState<{MapView:any;Marker:any;UrlTile:any}|null>(null);
+ const [mapError,setMapError]=useState('');
  const [mapBusy,setMapBusy]=useState(false);
  const [mapRegion,setMapRegion]=useState<Region>(DEFAULT_REGION);
  const [pin,setPin]=useState<{latitude:number;longitude:number}|null>(null);
@@ -101,9 +102,14 @@ export default function RegisterShopScreen(){
   setExisting({...existing,phone_e164:phone.trim(),country_id:countryId});setEditingPhone(false);
   Alert.alert('Business phone updated','Your new business contact number is saved. Phone OTP verification will be available when SMS service is activated.');
  }
+ async function openMap(){
+  setMapOpen(true);setMapError('');
+  if(!mapComponents){try{const maps=await import('react-native-maps');setMapComponents({MapView:maps.default,Marker:maps.Marker,UrlTile:maps.UrlTile});}catch{setMapError('Interactive maps are not available in this installed app version. You can still enter your address manually.');}}
+ }
  async function useGps(){
   setMapBusy(true);setError('');
   try{
+   const Location=await import('expo-location');
    const permission=await Location.requestForegroundPermissionsAsync();
    if(!permission.granted)throw new Error('Allow location access to use your current GPS position.');
    const current=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.High});
@@ -116,11 +122,12 @@ export default function RegisterShopScreen(){
   if(!pin)return;
   setMapBusy(true);
   try{
+   const Location=await import('expo-location');
    const results=await Location.reverseGeocodeAsync(pin);
    const place=results[0];
    const parts=[place?.name,place?.street,place?.district,place?.city,place?.region].filter(Boolean);
    const suggested=parts.join(', ');
-   if(suggested)setAddress(current=>current.trim()?current.trim()+' · '+suggested:suggested);
+   if(suggested)setAddress(current=>current.trim()?current.trim():suggested);
    setMapOpen(false);
   }catch{Alert.alert('Address lookup unavailable','Your map pin is selected. You can still enter the street and landmark manually.');setMapOpen(false);}
   finally{setMapBusy(false);}
@@ -131,6 +138,7 @@ export default function RegisterShopScreen(){
   const finalDescription=description==='Other'?customDescription.trim():description;
   
   if(!businessName.trim()||!phone.trim()||!countryId||!stateId||!lgaId||!address.trim()){Alert.alert('Complete the required fields','Enter your business name, phone, country, state, local government and full address.');return;}
+  if(!description){Alert.alert('Choose a business description','Select the closest matching business category or choose Other.');return;}
   if(description==='Other'&&!customDescription.trim()){Alert.alert('Describe your business','Please enter your business description.');return;}
   setSaving(true);setError('');
   const {data,error:saveError}=await supabase.from('service_provider_profiles').insert({
@@ -153,6 +161,7 @@ export default function RegisterShopScreen(){
  return <View style={s.page}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
   <Pressable onPress={()=>router.back()}><Text style={s.back}>‹ Back</Text></Pressable>
   <View style={s.hero}><Text style={s.eyebrow}>JOIN THE SMARTEST COMMERCE NETWORK</Text><Text style={s.title}>Register your business</Text><Text style={s.heroText}>Connect your shop, company or professional services with customers and market opportunities.</Text></View>
+  {!!error&&<View style={s.errorCard}><Feather name="alert-circle" size={16} color="#B42318"/><Text style={s.error}>{error}</Text></View>}
   {existing?<View style={s.statusCard}><Text style={s.statusTitle}>Business profile already registered</Text><Text style={s.business}>{existing.business_name}</Text><Text style={s.status}>Verification status: {existing.verification_status.replaceAll('_',' ')}</Text><Text style={s.muted}>Business phone: {existing.phone_e164||'Not recorded'}</Text>{!editingPhone?<Pressable onPress={()=>{setEditingPhone(true);setPhone(existing.phone_e164||'');setPhoneVerified(false);setOtpSent(false);setOtpCode('');}} style={s.mapButton}><Feather name="phone" size={17} color="#6416A8"/><Text style={s.mapButtonText}>Change business phone number</Text></Pressable>:<><Text style={s.label}>Country for new business phone</Text><SelectRow label="Country" value={countryName} flag={selectedCountry?.flag_emoji} onPress={()=>{setCountrySearch('');setPicker('country');}}/><Text style={s.label}>New business phone *</Text><CountryPhoneInput value={phone} onChange={handlePhoneChange} countryIso2={selectedCountry?.iso2} onCountryChange={iso=>{const match=countries.find(x=>x.iso2===iso);if(match){setCountryId(match.id);setPhoneVerified(false);setVerifiedPhone('');setOtpSent(false);setOtpCode('');}}}/><View style={s.otpPanel}><Text style={s.helper}>Phone OTP verification will be available here once SMS service is activated. You can update your contact number now; it will remain unverified until then.</Text></View><Pressable disabled={saving} onPress={()=>void saveChangedPhone()} style={s.submit}><Text style={s.submitText}>{saving?'Saving…':'Save new business phone'}</Text></Pressable><Pressable onPress={()=>setEditingPhone(false)}><Text style={s.cancel}>Cancel phone change</Text></Pressable></>}<Text style={s.muted}>Your public listings remain hidden until PRICEWATCH AFRICA completes its review.</Text><Pressable onPress={()=>router.push('/manage-listings')} style={s.submit}><Text style={s.submitText}>Manage products and services</Text></Pressable></View>
   :<>
    <Text style={s.label}>Business or service name *</Text><TextInput value={businessName} onChangeText={setBusinessName} placeholder="Enter your shop or business name" style={s.field}/>
@@ -163,7 +172,7 @@ export default function RegisterShopScreen(){
    <SelectRow label="State / province" value={stateName} onPress={()=>countryId?setPicker('state'):Alert.alert('Choose a country first','Select a country before choosing a state or province.')}/>
    <SelectRow label="Local government / district" value={lgaName} onPress={()=>stateId?setPicker('lga'):Alert.alert('Choose a state first','Select a state or province before choosing a local government or district.')}/>
    <Text style={s.label}>Shop or service address *</Text><TextInput value={address} onChangeText={setAddress} placeholder="Enter street, market, town and nearby landmark" style={[s.field,s.multiline]} multiline/>
-   <Pressable onPress={()=>{setMapOpen(true);if(pin)setMapRegion({...pin,latitudeDelta:0.008,longitudeDelta:0.008});}} style={s.mapButton}><Ionicons name="map-outline" size={18} color="#6416A8"/><Text style={s.mapButtonText}>Select address on map / use GPS</Text><Feather name="chevron-right" size={17} color="#6416A8"/></Pressable>
+   <Pressable onPress={()=>{if(pin)setMapRegion({...pin,latitudeDelta:0.008,longitudeDelta:0.008});void openMap();}} style={s.mapButton}><Ionicons name="map-outline" size={18} color="#6416A8"/><Text style={s.mapButtonText}>Select address on map / use GPS</Text><Feather name="chevron-right" size={17} color="#6416A8"/></Pressable>
    {!!pin&&<Text style={s.pinNote}>GPS/map pin selected: {pin.latitude.toFixed(5)}, {pin.longitude.toFixed(5)}</Text>}
    <Text style={s.label}>Business description *</Text><Text style={s.helper}>Choose the closest description. Select Other if your business is not listed.</Text>
    <View style={s.descriptionGrid}>{DESCRIPTION_OPTIONS.map(item=><Pressable key={item} onPress={()=>{setDescription(item);if(item!=='Other')setCustomDescription('');}} style={[s.descriptionChip,description===item&&s.descriptionActive]}><Text style={[s.descriptionText,description===item&&s.descriptionTextActive]}>{item}</Text></Pressable>)}</View>
@@ -180,7 +189,7 @@ export default function RegisterShopScreen(){
   {picker==='state'&&!states.length&&<Text style={s.empty}>No states or provinces are listed for this country yet.</Text>}
   {picker==='lga'&&!lgas.length&&<Text style={s.empty}>No local governments or districts are listed for this state yet.</Text>}
  </ScrollView></View></View></Modal>
- <Modal visible={mapOpen} animationType="slide" onRequestClose={()=>setMapOpen(false)}><View style={s.mapScreen}><View style={s.mapStage}><MapView style={StyleSheet.absoluteFillObject} mapType="none" initialRegion={mapRegion} region={mapRegion} onRegionChangeComplete={setMapRegion} onPress={e=>setPin(e.nativeEvent.coordinate)} showsUserLocation={!!pin} showsMyLocationButton><UrlTile urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maximumZ={19} tileSize={256}/><Marker coordinate={pin||{latitude:mapRegion.latitude,longitude:mapRegion.longitude}} draggable onDragEnd={e=>setPin(e.nativeEvent.coordinate)}/></MapView><View style={s.mapHead}><View style={{flex:1}}><Text style={s.modalTitle}>Pin your business location</Text><Text style={s.muted}>Move the map and tap your exact shop or service location.</Text></View><Pressable onPress={()=>setMapOpen(false)}><Ionicons name="close" size={24} color="#6416A8"/></Pressable></View><View style={s.mapActions}><Pressable onPress={()=>void useGps()} disabled={mapBusy} style={s.gpsButton}><Ionicons name="locate" size={18} color="#6416A8"/><Text style={s.gpsText}>{mapBusy?'Please wait…':'Use my current GPS location'}</Text></Pressable><Text style={s.mapAttribution}>Map data © OpenStreetMap contributors</Text><Pressable onPress={()=>void confirmMapLocation()} disabled={!pin||mapBusy} style={[s.submit,{marginTop:0,opacity:!pin||mapBusy?0.55:1}]}><Text style={s.submitText}>Confirm map location</Text></Pressable></View></View></View></Modal>
+ <Modal visible={mapOpen} animationType="slide" onRequestClose={()=>setMapOpen(false)}><View style={s.mapScreen}><View style={s.mapStage}>{ActiveMapView?<ActiveMapView style={StyleSheet.absoluteFillObject} mapType="none" initialRegion={mapRegion} region={mapRegion} onRegionChangeComplete={setMapRegion} onPress={(e:any)=>setPin(e.nativeEvent.coordinate)} showsUserLocation={!!pin} showsMyLocationButton><ActiveUrlTile urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maximumZ={19} tileSize={256}/><ActiveMarker coordinate={pin||{latitude:mapRegion.latitude,longitude:mapRegion.longitude}} draggable onDragEnd={(e:any)=>setPin(e.nativeEvent.coordinate)}/></ActiveMapView>:<View style={s.mapFallback}><Feather name="map-pin" size={30} color="#6416A8"/><Text style={s.mapFallbackText}>{mapError||'Loading interactive map…'}</Text><Text style={s.muted}>You can still use GPS or enter the full address manually.</Text></View>}<View style={s.mapHead}><View style={{flex:1}}><Text style={s.modalTitle}>Pin your business location</Text><Text style={s.muted}>Move the map and tap your exact shop or service location.</Text></View><Pressable onPress={()=>setMapOpen(false)}><Ionicons name="close" size={24} color="#6416A8"/></Pressable></View><View style={s.mapActions}><Pressable onPress={()=>void useGps()} disabled={mapBusy} style={s.gpsButton}><Ionicons name="locate" size={18} color="#6416A8"/><Text style={s.gpsText}>{mapBusy?'Please wait…':'Use my current GPS location'}</Text></Pressable><Text style={s.mapAttribution}>Map data © OpenStreetMap contributors</Text><Pressable onPress={()=>void confirmMapLocation()} disabled={!pin||mapBusy} style={[s.submit,{marginTop:0,opacity:!pin||mapBusy?0.55:1}]}><Text style={s.submitText}>Confirm map location</Text></Pressable></View></View></View></Modal>
  </View>;
 }
 const s=StyleSheet.create({
@@ -191,8 +200,8 @@ const s=StyleSheet.create({
  select:{backgroundColor:'#fff',borderWidth:1,borderColor:'#DFE7E0',borderRadius:11,padding:11,flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:54},selectValueRow:{flexDirection:'row',alignItems:'center',gap:9,flex:1},selectText:{fontSize:12,color:'#26362C',fontWeight:'800',flex:1},flag:{fontSize:19},chevron:{width:27,height:27,borderRadius:9,backgroundColor:'#105B38',alignItems:'center',justifyContent:'center'},
  mapButton:{backgroundColor:'#F0EAF8',borderRadius:11,padding:13,flexDirection:'row',alignItems:'center',gap:9},mapButtonText:{color:'#6416A8',fontSize:11,fontWeight:'900',flex:1},pinNote:{fontSize:9,color:'#16784A'},
  descriptionGrid:{flexDirection:'row',flexWrap:'wrap',gap:7},descriptionChip:{backgroundColor:'#fff',borderWidth:1,borderColor:'#DFE7E0',borderRadius:17,paddingHorizontal:11,paddingVertical:9},descriptionActive:{backgroundColor:'#6416A8',borderColor:'#6416A8'},descriptionText:{fontSize:10,color:'#536158',fontWeight:'700'},descriptionTextActive:{color:'#fff'},
- submit:{backgroundColor:'#105B38',borderRadius:12,padding:15,alignItems:'center',marginTop:8},submitText:{color:'#fff',fontSize:12,fontWeight:'900'},otpPanel:{backgroundColor:'#F0EAF8',borderRadius:12,padding:12,gap:9},otpButton:{backgroundColor:'#6416A8',padding:12,borderRadius:9,alignItems:'center'},otpButtonText:{color:'#fff',fontSize:11,fontWeight:'900'},verified:{color:'#16784A',fontSize:11,fontWeight:'900',padding:8,backgroundColor:'#E6F4EA',borderRadius:8},cancel:{color:'#6416A8',fontSize:11,fontWeight:'800',textAlign:'center',padding:8},disclaimer:{fontSize:9,color:'#7A867E',lineHeight:14,textAlign:'center',marginTop:5},error:{color:'#B42318',fontSize:11},
+ submit:{backgroundColor:'#105B38',borderRadius:12,padding:15,alignItems:'center',marginTop:8},submitText:{color:'#fff',fontSize:12,fontWeight:'900'},otpPanel:{backgroundColor:'#F0EAF8',borderRadius:12,padding:12,gap:9},otpButton:{backgroundColor:'#6416A8',padding:12,borderRadius:9,alignItems:'center'},otpButtonText:{color:'#fff',fontSize:11,fontWeight:'900'},verified:{color:'#16784A',fontSize:11,fontWeight:'900',padding:8,backgroundColor:'#E6F4EA',borderRadius:8},cancel:{color:'#6416A8',fontSize:11,fontWeight:'800',textAlign:'center',padding:8},disclaimer:{fontSize:9,color:'#7A867E',lineHeight:14,textAlign:'center',marginTop:5},error:{color:'#B42318',fontSize:11,flex:1},errorCard:{backgroundColor:'#FDECEC',borderWidth:1,borderColor:'#F2C6C6',borderRadius:11,padding:11,flexDirection:'row',alignItems:'center',gap:8},
  statusCard:{backgroundColor:'#fff',borderWidth:1,borderColor:'#DDE7DF',borderRadius:16,padding:17,gap:9},statusTitle:{fontSize:15,fontWeight:'900',color:'#17251D'},business:{fontSize:13,fontWeight:'800',color:'#6416A8'},status:{fontSize:11,color:'#A16A1A',fontWeight:'900'},
  shade:{flex:1,backgroundColor:'rgba(10,20,14,.55)',justifyContent:'flex-end'},modal:{backgroundColor:'#F8FAF8',borderTopLeftRadius:22,borderTopRightRadius:22,padding:18},modalHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',paddingBottom:10},modalTitle:{fontSize:15,fontWeight:'900',color:'#17251D'},option:{paddingVertical:13,borderBottomWidth:1,borderBottomColor:'#E5EBE5',flexDirection:'row',alignItems:'center',gap:10},optionText:{fontSize:12,color:'#26362C',fontWeight:'700',flex:1},currency:{fontSize:10,color:'#718077',fontWeight:'800'},search:{borderWidth:1,borderColor:'#DFE7E0',borderRadius:10,padding:10,marginBottom:9,backgroundColor:'#fff'},empty:{padding:20,textAlign:'center',color:'#718077'},
- mapScreen:{flex:1,backgroundColor:'#F4F6F3'},mapStage:{flex:1,position:'relative'},mapHead:{position:'absolute',top:0,left:0,right:0,zIndex:20,paddingTop:48,paddingHorizontal:17,paddingBottom:12,flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#FFFFFF'},mapActions:{position:'absolute',bottom:0,left:0,right:0,zIndex:20,padding:15,gap:9,backgroundColor:'#fff'},mapAttribution:{fontSize:9,color:'#718077',textAlign:'center'},gpsButton:{borderWidth:1,borderColor:'#DFE7E0',borderRadius:10,padding:13,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},gpsText:{fontSize:11,fontWeight:'900',color:'#6416A8'}
+ mapScreen:{flex:1,backgroundColor:'#F4F6F3'},mapStage:{flex:1,position:'relative'},mapFallback:{flex:1,alignItems:'center',justifyContent:'center',padding:24,gap:12,backgroundColor:'#F4F6F3'},mapFallbackText:{color:'#26362C',fontSize:13,fontWeight:'800',textAlign:'center'},mapHead:{position:'absolute',top:0,left:0,right:0,zIndex:20,paddingTop:48,paddingHorizontal:17,paddingBottom:12,flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#FFFFFF'},mapActions:{position:'absolute',bottom:0,left:0,right:0,zIndex:20,padding:15,gap:9,backgroundColor:'#fff'},mapAttribution:{fontSize:9,color:'#718077',textAlign:'center'},gpsButton:{borderWidth:1,borderColor:'#DFE7E0',borderRadius:10,padding:13,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8},gpsText:{fontSize:11,fontWeight:'900',color:'#6416A8'}
 });
